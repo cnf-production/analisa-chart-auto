@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.7 — Lightweight Charts & SS Confirm</title>
+<title>Analisa Chart v3.8 — Lightweight Charts & SS OCR</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root, [data-theme="dark"] {
     --bg:#0c0e12; --panel:#14171d; --panel-2:#1d2129; --border:#2e3440;
@@ -82,7 +83,6 @@
     <div class="group">
       <button type="button" id="ssBtn">Import SS</button>
       <input type="file" id="ssFile" accept="image/*" style="display:none;" />
-      <button type="button" id="pollBtn" title="Polling otomatis 10d (default OFF)">Auto 10d</button>
       <button type="button" id="linesBtn" class="active">Garis</button>
       <button type="button" id="resetLinesBtn">Reset Garis</button>
       <button type="button" id="runBtn">Update</button>
@@ -95,8 +95,8 @@
     <div class="group">
       <img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />
       <div>
-        <div style="font-size:0.78rem; font-weight:700;">Preview SS MT5 (Snapshot — Wajib Konfirmasi)</div>
-        <div class="muted" id="ssStatus">Belum ada gambar. Isi Bid/Ask & Spread lalu klik Terapkan.</div>
+        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (OCR — Cek Ulang Sebelum Order)</div>
+        <div class="muted" id="ssStatus">Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.</div>
       </div>
     </div>
     <div class="ss-fields">
@@ -139,7 +139,7 @@
   const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
   const DAILY_LIMIT = 500000, SPLIT = 2, PIP_VAL = 1500;
-  const STORE_KEY = "lwc_v37_state";
+  const STORE_KEY = "lwc_v38_state";
 
   function todayKey() {
     const d = new Date();
@@ -163,7 +163,7 @@
   const saved = loadSaved();
   document.documentElement.setAttribute("data-theme", saved.theme);
 
-  let tf = "M5", lossCount = saved.lossCount, autoPoll = false, showLines = true, ssConfirmed = false;
+  let tf = "M5", lossCount = saved.lossCount, showLines = true, ssConfirmed = false;
   let chart = null, series = null, priceLines = [], lastRows = [], lastSource = "Fallback";
   let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00", tier: "STOP 0.00x" };
 
@@ -358,6 +358,43 @@
     drawPriceLines();
   }
 
+  function parseOcrPrices(text, symbol) {
+    const cleaned = (text || "").replace(/[,](?=\d{3} )/g, "").replace(/,/g, ".");
+    const matches = cleaned.match(/\d{3,6}(?:\.\d{1,3})?/g) || [];
+    const nums = matches.map(Number).filter((n) => Number.isFinite(n));
+    const inRange = nums.filter((n) => symbol === "BTCUSD" ? (n > 10000 && n < 250000) : (n > 1000 && n < 10000));
+    if (inRange.length >= 2) {
+      const sorted = [...new Set(inRange.map((n) => Number(n.toFixed(2))))].sort((a, b) => a - b);
+      const bid = sorted[0];
+      const ask = sorted.find((n) => n >= bid && (n - bid) <= (symbol === "BTCUSD" ? 250 : 5)) ?? bid;
+      return { bid, ask, spread: Number(Math.max(0.01, ask - bid).toFixed(2)) };
+    }
+    return null;
+  }
+
+  async function runOcr(file) {
+    const symbol = $("symbolSelect").value;
+    if (typeof Tesseract === "undefined") {
+      $("ssStatus").textContent = "OCR offline/gagal dimuat. Isi Bid/Ask & Spread lalu klik Terapkan.";
+      return;
+    }
+    $("ssStatus").textContent = "Membaca screenshot MT5 (OCR)...";
+    try {
+      const res = await Tesseract.recognize(file, "eng");
+      const parsed = parseOcrPrices(res?.data?.text || "", symbol);
+      if (parsed) {
+        $("ssBidInput").value = parsed.bid.toFixed(2);
+        $("ssAskInput").value = parsed.ask.toFixed(2);
+        $("ssSpreadInput").value = parsed.spread.toFixed(2);
+        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}). Klik Terapkan.`;
+      } else {
+        $("ssStatus").textContent = "Angka tidak terdeteksi jelas. Koreksi Bid/Ask & Spread lalu klik Terapkan.";
+      }
+    } catch (_) {
+      $("ssStatus").textContent = "OCR gagal diproses. Isi Bid/Ask & Spread lalu klik Terapkan.";
+    }
+  }
+
   async function analyze(forceFetch = true) {
     if (!chart || !series) initChart();
     const symbol = $("symbolSelect").value;
@@ -373,34 +410,27 @@
     computeLevelsAndGuardrail(lastRows, isFallback);
   }
 
-  // SS Import + Manual Confirm (Option A)
   $("ssBtn").addEventListener("click", () => {
-    $("ssPanel").classList.toggle("show");
+    $("ssPanel").classList.add("show");
     $("ssFile").click();
   });
-  $("ssFile").addEventListener("change", (e) => {
+  $("ssFile").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    $("ssThumb").src = url;
+    $("ssThumb").src = URL.createObjectURL(file);
     $("ssPanel").classList.add("show");
     ssConfirmed = false;
-    $("ssStatus").textContent = `Snapshot dimuat (${file.name}). Isi Bid/Ask & Spread lalu klik Terapkan.`;
+    await runOcr(file);
   });
-  $("ssBidInput").addEventListener("input", () => {
+  function syncSpreadFromBidAsk() {
     const bid = Number($("ssBidInput").value);
     const ask = Number($("ssAskInput").value);
     if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
       $("ssSpreadInput").value = (ask - bid).toFixed(2);
     }
-  });
-  $("ssAskInput").addEventListener("input", () => {
-    const bid = Number($("ssBidInput").value);
-    const ask = Number($("ssAskInput").value);
-    if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
-      $("ssSpreadInput").value = (ask - bid).toFixed(2);
-    }
-  });
+  }
+  $("ssBidInput").addEventListener("input", syncSpreadFromBidAsk);
+  $("ssAskInput").addEventListener("input", syncSpreadFromBidAsk);
   $("ssApplyBtn").addEventListener("click", () => {
     const bid = Number($("ssBidInput").value);
     const spread = Number($("ssSpreadInput").value);
@@ -410,7 +440,7 @@
       saveState();
     }
     ssConfirmed = true;
-    $("ssStatus").textContent = "Dikonfirmasi ke MT5 Ref & Spread (tetap cek quote berjalan).";
+    $("ssStatus").textContent = "Diterapkan ke MT5 Ref & Spread (tetap cek quote berjalan).";
     analyze(false);
   });
   $("ssClearBtn").addEventListener("click", () => {
@@ -419,7 +449,7 @@
     $("ssAskInput").value = "";
     $("ssSpreadInput").value = "";
     ssConfirmed = false;
-    $("ssStatus").textContent = "Belum ada gambar. Isi Bid/Ask & Spread lalu klik Terapkan.";
+    $("ssStatus").textContent = "Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.";
     analyze(false);
   });
 
@@ -428,10 +458,6 @@
     document.querySelectorAll("#tfGroup button").forEach((x) => x.classList.toggle("active", x === b));
     analyze(true);
   }));
-  $("pollBtn").addEventListener("click", () => {
-    autoPoll = !autoPoll;
-    $("pollBtn").classList.toggle("active", autoPoll);
-  });
   $("linesBtn").addEventListener("click", () => {
     showLines = !showLines;
     $("linesBtn").classList.toggle("active", showLines);
@@ -473,7 +499,6 @@
     chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
   });
 
-  setInterval(() => { if (!document.hidden && autoPoll) analyze(true); }, 10000);
   initChart();
   analyze(true);
 })();
