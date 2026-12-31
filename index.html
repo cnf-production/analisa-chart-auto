@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.8 — Lightweight Charts & SS OCR</title>
+<title>Analisa Chart v3.9 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -51,7 +51,7 @@
     background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:7px 11px;
     font-size:0.8rem; font-family:ui-monospace,monospace;
   }
-  .foot input { width:98px; padding:4px 7px; }
+  .foot input { width:92px; padding:4px 7px; }
   .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem; }
   .ss-panel {
     display:none; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
@@ -128,6 +128,10 @@
       <input type="number" id="mt5RefInput" placeholder="Bid/Ask" step="0.01" />
       <label class="muted">Spread</label>
       <input type="number" id="spreadInput" value="0.20" step="0.05" />
+      <label class="muted">MaxLot</label>
+      <input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" />
+      <label class="muted">Cent/Pt</label>
+      <input type="number" id="centPerPtInput" value="150000" step="1000" min="1" />
       <button type="button" id="lossBtn">+Loss</button>
       <button type="button" id="resetLossBtn">Reset</button>
     </div>
@@ -138,8 +142,10 @@
 (() => {
   const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
-  const DAILY_LIMIT = 500000, SPLIT = 2, PIP_VAL = 1500;
-  const STORE_KEY = "lwc_v38_state";
+  const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
+  const DAILY_LIMIT_IDR = 500000;
+  const SPLIT = 2;
+  const STORE_KEY = "lwc_v39_state";
 
   function todayKey() {
     const d = new Date();
@@ -153,10 +159,12 @@
       return {
         lossCount: Math.max(0, Math.min(SPLIT, lossCount)),
         spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
+        maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 0.50,
+        centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 150000,
         theme: s.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
-      return { lossCount: 0, spread: 0.20, theme: "dark" };
+      return { lossCount: 0, spread: 0.20, maxLot: 0.50, centPerPt: 150000, theme: "dark" };
     }
   }
 
@@ -169,6 +177,8 @@
 
   const $ = (id) => document.getElementById(id);
   $("spreadInput").value = saved.spread;
+  $("maxLotInput").value = saved.maxLot;
+  $("centPerPtInput").value = saved.centPerPt;
   $("themeBtn").textContent = saved.theme === "light" ? "☀" : "☾";
 
   function saveState() {
@@ -177,6 +187,8 @@
         day: todayKey(),
         lossCount,
         spread: Number($("spreadInput").value) || 0.20,
+        maxLot: Math.max(0.01, Number($("maxLotInput").value) || 0.50),
+        centPerPt: Math.max(1, Number($("centPerPtInput").value) || 150000),
         theme: document.documentElement.getAttribute("data-theme")
       }));
     } catch (_) {}
@@ -316,19 +328,22 @@
     const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
 
     const spread = Math.max(0.01, Number($("spreadInput").value) || 0.20);
+    const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
+    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 150000);
+
     const spreadOk = spread <= slDist * 0.15;
     const dailyOk = lossCount < SPLIT;
     const strength = calcStrength(closes, ema20, ema50, slDist, spread, isFallback);
     const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
 
     const slPts = Math.max(0.1, Math.abs(sl - order));
-    const maxTradeRisk = DAILY_LIMIT / SPLIT;
-    const baseLot = maxTradeRisk / (slPts * PIP_VAL);
+    const maxTradeRiskCent = (DAILY_LIMIT_IDR * CENT_PER_IDR) / SPLIT;
+    const baseLot = maxTradeRiskCent / (slPts * centPerPt);
     const rawLot = canOrder ? baseLot * strength.mult : 0;
-    const cappedLot = Math.min(rawLot, baseLot * 1.25);
+    const cappedLot = Math.min(rawLot, baseLot * 1.25, maxLot);
     const lotNum = canOrder ? Math.max(0.01, Math.floor(cappedLot * 100) / 100) : 0;
     const lotStr = lotNum === 0 ? "0.00" : lotNum.toFixed(2);
-    const estLoss = Math.round(lotNum * slPts * PIP_VAL);
+    const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
 
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
@@ -339,7 +354,7 @@
     $("slVal").textContent = sl.toFixed(2);
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("lotVal").textContent = lotStr;
-    $("lossVal").textContent = "Rp " + estLoss.toLocaleString("id-ID");
+    $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
 
     const tierTag = $("tierTag");
     tierTag.textContent = tierLabel;
@@ -353,7 +368,7 @@
 
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
     const refTag = (Number.isFinite(refInput) && refInput > 0) ? " • MT5 Ref" : "";
-    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${refTag} • Loss ${lossCount}/${SPLIT}`;
+    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${refTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
 
     drawPriceLines();
   }
@@ -472,6 +487,8 @@
   $("runBtn").addEventListener("click", () => analyze(true));
   $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; analyze(false); });
   $("spreadInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("maxLotInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("centPerPtInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; saveState(); analyze(false); });
   $("resetLossBtn").addEventListener("click", () => { lossCount = 0; saveState(); analyze(false); });
   $("themeBtn").addEventListener("click", () => {
