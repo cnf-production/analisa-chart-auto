@@ -3,20 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart Otomatis — Exness Cent IDR (Auto Mode)</title>
+<title>Analisa Chart Otomatis v2 — Exness Cent IDR (OHLC + EMA + 2 Opsi)</title>
 <style>
   :root {
-    --bg: #0c0d10;
-    --panel: #14161b;
-    --panel-2: #1b1e25;
-    --border: #2a2f3a;
+    --bg: #0b0d12;
+    --panel: #13161f;
+    --panel-2: #1a1e2a;
+    --border: #2a3142;
     --text: #f1f5f9;
     --muted: #94a3b8;
     --accent: #f59e0b;
-    --accent-2: #eab308;
     --ok: #22c55e;
     --bad: #ef4444;
-    --warn: #f97316;
+    --info: #38bdf8;
   }
   * { box-sizing: border-box; }
   body {
@@ -26,12 +25,12 @@
     color: var(--text);
     line-height: 1.45;
   }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 14px; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 14px; }
   .topbar {
     display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
   }
-  .brand h1 { margin: 0; font-size: 1.05rem; }
+  .brand h1 { margin: 0; font-size: 1.08rem; }
   .brand small { color: var(--muted); font-size: 0.8rem; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   select, button, input {
@@ -40,54 +39,74 @@
   }
   button { cursor: pointer; font-weight: 600; }
   button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
-  button.active { outline: 2px solid var(--ok); }
+  button.active-mode { background: var(--accent); color: #111; border-color: var(--accent); }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
     background: var(--panel-2); border: 1px solid var(--border);
   }
-  .pill.bad { color: #fecaca; border-color: rgba(239,68,68,.5); background: rgba(239,68,68,.15); }
-  .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.5); background: rgba(34,197,94,.15); }
-  .tabs {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0;
-  }
+  .pill.bad { color: #fecaca; border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.16); }
+  .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.55); background: rgba(34,197,94,.16); }
+  .pill.warn { color: #fde68a; border-color: rgba(245,158,11,.55); background: rgba(245,158,11,.16); }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
   .tab-btn { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
   .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px;
   }
+  .mode-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .mode-btn { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); text-align: left; }
+  .mode-btn small { display: block; opacity: 0.85; font-weight: 400; font-size: 0.75rem; }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
   .stat label { display: block; color: var(--muted); font-size: 0.75rem; }
   .stat strong { font-size: 1.05rem; }
-  .checklist { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+  .checklist { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
   .checklist li {
     display: flex; justify-content: space-between; gap: 10px;
     background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem;
   }
   .badge-ok { color: var(--ok); font-weight: 700; }
   .badge-bad { color: var(--bad); font-weight: 700; }
-  canvas { width: 100%; height: 280px; background: #0f1116; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  .canvas-wrap { position: relative; }
+  canvas { width: 100%; height: 360px; background: #0d1017; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: rgba(15,23,42,.95);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.75rem;
+    display: none; z-index: 5;
+  }
   .hidden { display: none; }
   .muted { color: var(--muted); font-size: 0.84rem; }
   .banner-note {
     background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #fde68a;
     border-radius: 12px; padding: 10px 12px; font-size: 0.84rem; margin-bottom: 12px;
   }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.78rem; color: var(--muted); align-items: center; }
+  .legend span, .legend label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+  .ss-preview { max-width: 100%; max-height: 240px; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: none; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1>Analisa Chart Otomatis</h1>
-      <small>Exness Cent IDR • Tanpa Akun & Tanpa History • Auto-Run Guardrail</small>
+      <h1>Analisa Chart Otomatis v2</h1>
+      <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time & Broker SS Gate)</small>
     </div>
     <div class="controls">
       <select id="symbolSelect">
         <option value="XAUUSD">XAUUSD</option>
         <option value="BTCUSD">BTCUSD</option>
+      </select>
+      <select id="tfSelect" title="Timeframe">
+        <option value="M1">M1</option>
+        <option value="M5" selected>M5</option>
+        <option value="M15">M15</option>
+        <option value="M30">M30</option>
+        <option value="H1">H1</option>
+        <option value="H4">H4</option>
       </select>
       <select id="intervalSelect" title="Interval Auto-Run">
         <option value="30">Auto 30d (M1)</option>
@@ -100,7 +119,18 @@
   </div>
 
   <div class="banner-note" id="statusBanner">
-    Mode simulasi lokal aktif (tanpa backend proxy). Eksekusi order tetap manual di terminal Exness Cent IDR.
+    Opsi 1 aktif: Proxy API (fallback simulasi lokal jika proxy belum siap). Eksekusi order tetap manual di Exness Cent IDR.
+  </div>
+
+  <div class="mode-bar">
+    <button id="modeProxyBtn" class="mode-btn active-mode" type="button">
+      Opsi 1: Real-Time Proxy + Fallback
+      <small>Ambil OHLC via Cloudflare Worker (cache M1 30d, TF lain 2m)</small>
+    </button>
+    <button id="modeBrokerBtn" class="mode-btn" type="button">
+      Opsi 2: Upload SS / Broker Guardrail
+      <small>Fokus referensi chart Exness Cent IDR + cek spread & batas rugi</small>
+    </button>
   </div>
 
   <div class="tabs">
@@ -114,12 +144,27 @@
   <section id="tab-chart" class="card">
     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
       <div>
-        <strong>Chart & Monitor Otomatis</strong>
-        <div class="muted" id="tfInfo">6 Timeframe aktif: H4, H1, M30, M15, M5, M1 • Cooldown 25d • Pause saat tab tersembunyi</div>
+        <strong>Candlestick OHLC + EMA Overlay</strong>
+        <div class="muted" id="tfInfo">6 TF aktif: H4, H1, M30, M15, M5, M1 • Hover untuk cek OHLC • Pause saat tab tersembunyi</div>
       </div>
       <div class="pill" id="countdownPill">Next run: --s</div>
     </div>
-    <canvas id="chartCanvas" width="920" height="280"></canvas>
+    <div class="canvas-wrap">
+      <canvas id="chartCanvas" width="1000" height="360"></canvas>
+      <div class="tooltip" id="chartTooltip"></div>
+    </div>
+    <div class="legend">
+      <label><input type="checkbox" id="toggleEma" checked /> <i class="dot" style="background:#f59e0b"></i>EMA 20 &amp; <i class="dot" style="background:#38bdf8"></i>EMA 50</label>
+      <label><input type="checkbox" id="toggleLevels" checked /> <i class="dot" style="background:#ef4444"></i>SL / <i class="dot" style="background:#eab308"></i>ENT / <i class="dot" style="background:#22c55e"></i>TP1–TP3</label>
+      <span class="muted">Catatan: harga API bisa berbeda tipis dari Exness Cent IDR.</span>
+    </div>
+
+    <div id="uploadBox" class="stat hidden" style="margin-top:12px;">
+      <label>Upload Screenshot Chart Exness Cent IDR (Opsi 2)</label>
+      <input type="file" id="ssInput" accept="image/*" style="margin-top:6px; width:100%;" />
+      <img id="ssPreview" class="ss-preview" alt="Preview Screenshot Chart" />
+    </div>
+
     <div class="grid-4" style="margin-top:12px;">
       <div class="stat"><label>EMA 20</label><strong id="ema20Val">-</strong></div>
       <div class="stat"><label>EMA 50</label><strong id="ema50Val">-</strong></div>
@@ -141,7 +186,7 @@
       <div class="stat"><label>Entry</label><strong id="entryVal">-</strong></div>
       <div class="stat"><label>Stop Loss (SL)</label><strong id="slVal">-</strong></div>
       <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal">-</strong></div>
-      <div class="stat"><label>Skor & RR</label><strong id="scoreVal">-</strong></div>
+      <div class="stat"><label>Skor &amp; RR</label><strong id="scoreVal">-</strong></div>
     </div>
     <ul class="checklist" id="guardrailList"></ul>
   </section>
@@ -182,11 +227,11 @@
 
   <!-- TAB 4: SETUP -->
   <section id="tab-setup" class="card hidden">
-    <strong>Pengaturan Guardrail & Proxy (Opsional)</strong>
+    <strong>Pengaturan Guardrail &amp; Proxy (Tanpa API Key di HTML)</strong>
     <div class="grid-2" style="margin-top:10px;">
       <div class="stat">
-        <label>Proxy URL (Opsional, tanpa API Key di HTML)</label>
-        <input type="text" id="proxyUrlInput" placeholder="https://proxy-anda.workers.dev/api/market" />
+        <label>Proxy URL (Cloudflare Worker /api/market)</label>
+        <input type="text" id="proxyUrlInput" placeholder="https://analisa-proxy.qc-8a2.workers.dev/api/market" />
       </div>
       <div class="stat">
         <label>Berita Besar &lt; 30 Menit?</label>
@@ -199,8 +244,8 @@
     <div class="checklist" style="margin-top:12px;">
       <li><span>Ambang Skor Minimum</span><span class="badge-ok">75% (B) — 65% (C) Diblokir</span></li>
       <li><span>Filter Spread Maksimal</span><span class="badge-ok">&le; 15% Jarak SL</span></li>
-      <li><span>Konfirmasi Candle M1/M5</span><span class="badge-ok">Wajib Close Searah Bias</span></li>
-      <li><span>Auto-Switch ke Tab Hasil</span><span class="badge-ok">Aktif saat Analisa Selesai</span></li>
+      <li><span>2 Opsi Sumber</span><span class="badge-ok">Real-Time Proxy + Upload SS Gate</span></li>
+      <li><span>Fallback Data</span><span class="badge-ok">Simulasi Lokal Otomatis Jika Proxy Gagal</span></li>
     </div>
   </section>
 </div>
@@ -208,15 +253,61 @@
 <script>
 (() => {
   const COOLDOWN_MS = 25000;
+  const MODE_KEY = "analisa_v2_mode";
+  const PROXY_KEY = "analisa_v2_proxy";
   let autoEnabled = true;
   let lastRunAt = 0;
   let remainingSec = 120;
   let lossCount = 0;
-  let series = [];
+  let candles = [];
+  let levels = { entry: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0 };
+  let plotGeom = null;
 
   const $ = (id) => document.getElementById(id);
 
-  // Tabs
+  const savedProxy = localStorage.getItem(PROXY_KEY);
+  if (savedProxy) $("proxyUrlInput").value = savedProxy;
+  $("proxyUrlInput").addEventListener("change", () => {
+    localStorage.setItem(PROXY_KEY, $("proxyUrlInput").value.trim());
+  });
+
+  function getMode() {
+    return localStorage.getItem(MODE_KEY) || "proxy";
+  }
+
+  function applyModeUI() {
+    const mode = getMode();
+    const isBroker = mode === "broker";
+    $("modeProxyBtn").classList.toggle("active-mode", !isBroker);
+    $("modeBrokerBtn").classList.toggle("active-mode", isBroker);
+    $("uploadBox").classList.toggle("hidden", !isBroker);
+    $("statusBanner").textContent = isBroker
+      ? "Opsi 2 aktif: Upload SS / Broker Guardrail Gate. Gunakan chart Exness Cent IDR sebagai acuan eksekusi."
+      : "Opsi 1 aktif: Real-Time Proxy + fallback simulasi lokal. Eksekusi order tetap manual di Exness Cent IDR.";
+  }
+
+  $("modeProxyBtn").addEventListener("click", () => {
+    localStorage.setItem(MODE_KEY, "proxy");
+    applyModeUI();
+    runAnalysis(true);
+  });
+  $("modeBrokerBtn").addEventListener("click", () => {
+    localStorage.setItem(MODE_KEY, "broker");
+    applyModeUI();
+    runAnalysis(true);
+  });
+
+  $("ssInput").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      $("ssPreview").src = reader.result;
+      $("ssPreview").style.display = "block";
+    };
+    reader.readAsDataURL(file);
+  });
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -254,63 +345,181 @@
     $(id).addEventListener("input", updateRiskUI);
   });
 
-  function drawChart(prices, entry, sl, tp1) {
+  function calcEMA(values, period) {
+    const k = 2 / (period + 1);
+    const out = [];
+    let prev = values[0];
+    for (let i = 0; i < values.length; i++) {
+      prev = i === 0 ? values[i] : values[i] * k + prev * (1 - k);
+      out.push(prev);
+    }
+    return out;
+  }
+
+  function calcRSI(values, period = 14) {
+    if (values.length <= period) return 53.96;
+    let gains = 0, losses = 0;
+    for (let i = values.length - period; i < values.length; i++) {
+      const diff = values[i] - values[i - 1];
+      if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+    }
+    if (losses === 0) return 70;
+    const rs = (gains / period) / (losses / period);
+    return 100 - 100 / (1 + rs);
+  }
+
+  function buildSimulatedCandles(symbol) {
+    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
+    const amp = symbol === "BTCUSD" ? 180 : 3.2;
+    let prevClose = base;
+    return Array.from({ length: 60 }, (_, i) => {
+      const open = prevClose;
+      const wave = Math.sin(i / 4) * amp * 0.25 + (Math.random() - 0.52) * amp * 0.7;
+      const close = Math.max(1, open + wave);
+      const wick = Math.abs(Math.random()) * amp * 0.45 + 0.3;
+      const high = Math.max(open, close) + wick;
+      const low = Math.min(open, close) - wick;
+      prevClose = close;
+      return { open, high, low, close, datetime: `Bar ${i + 1}` };
+    });
+  }
+
+  function drawCandles(data, lv) {
     const canvas = $("chartCanvas");
     const ctx = canvas.getContext("2d");
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const minP = Math.min(...prices, sl, tp1) - 1.5;
-    const maxP = Math.max(...prices, sl, tp1) + 1.5;
-    const toY = (p) => h - 24 - ((p - minP) / (maxP - minP || 1)) * (h - 48);
+    const closes = data.map((c) => c.close);
+    const ema20 = calcEMA(closes, 20);
+    const ema50 = calcEMA(closes, 50);
 
-    const drawLine = (price, color, label) => {
-      const y = toY(price);
+    const showEma = $("toggleEma").checked;
+    const showLevels = $("toggleLevels").checked;
+
+    const pricePool = data.flatMap((c) => [c.high, c.low]);
+    if (showLevels) pricePool.push(lv.sl, lv.entry, lv.tp1, lv.tp2, lv.tp3);
+    const minP = Math.min(...pricePool);
+    const maxP = Math.max(...pricePool);
+    const pad = (maxP - minP) * 0.08 || 1;
+    const toY = (p) => h - 24 - ((p - (minP - pad)) / ((maxP + pad) - (minP - pad))) * (h - 48);
+
+    const plotW = w - 102;
+    const step = plotW / data.length;
+    const bodyW = Math.max(3, step * 0.62);
+    plotGeom = { plotW, step, toY, minP: minP - pad, maxP: maxP + pad, h };
+
+    ctx.strokeStyle = "rgba(148,163,184,0.12)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = 22 + ((h - 44) / 4) * i;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+    }
+
+    data.forEach((c, i) => {
+      const x = 12 + i * step + step * 0.5;
+      const bull = c.close >= c.open;
+      const color = bull ? "#22c55e" : "#ef4444";
+
       ctx.strokeStyle = color;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w - 80, y); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
+
+      const yOpen = toY(c.open);
+      const yClose = toY(c.close);
       ctx.fillStyle = color;
-      ctx.font = "12px system-ui";
-      ctx.fillText(`${label} ${price.toFixed(2)}`, w - 78, y + 4);
-    };
-
-    drawLine(sl, "#ef4444", "SL");
-    drawLine(entry, "#f59e0b", "ENT");
-    drawLine(tp1, "#22c55e", "TP1");
-
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    prices.forEach((p, i) => {
-      const x = 16 + (i / (prices.length - 1)) * (w - 104);
-      const y = toY(p);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      ctx.fillRect(x - bodyW / 2, Math.min(yOpen, yClose), bodyW, Math.max(2, Math.abs(yClose - yOpen)));
     });
-    ctx.stroke();
+
+    const drawSeries = (arr, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      arr.forEach((v, i) => {
+        const x = 12 + i * step + step * 0.5;
+        const y = toY(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    };
+    if (showEma) {
+      drawSeries(ema20, "#f59e0b");
+      drawSeries(ema50, "#38bdf8");
+    }
+
+    if (showLevels) {
+      const drawLevel = (price, color, label) => {
+        const y = toY(price);
+        ctx.strokeStyle = color;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = "11px system-ui";
+        ctx.fillText(`${label} ${price.toFixed(2)}`, plotW + 4, y + 4);
+      };
+      drawLevel(lv.sl, "#ef4444", "SL");
+      drawLevel(lv.entry, "#eab308", "ENT");
+      drawLevel(lv.tp1, "#22c55e", "TP1");
+      drawLevel(lv.tp2, "#16a34a", "TP2");
+      drawLevel(lv.tp3, "#15803d", "TP3");
+    }
   }
 
-  async function fetchSeries(symbol) {
+  $("chartCanvas").addEventListener("mousemove", (e) => {
+    if (!candles.length || !plotGeom) return;
+    const rect = e.target.getBoundingClientRect();
+    const scaleX = e.target.width / rect.width;
+    const x = (e.clientX - rect.left) * scaleX;
+    const idx = Math.floor((x - 12) / plotGeom.step);
+    const tip = $("chartTooltip");
+    if (idx < 0 || idx >= candles.length) {
+      tip.style.display = "none";
+      return;
+    }
+    const c = candles[idx];
+    tip.innerHTML = `<strong>${c.datetime || "Candle #" + (idx + 1)}</strong><br/>O: ${c.open.toFixed(2)} | H: ${c.high.toFixed(2)}<br/>L: ${c.low.toFixed(2)} | C: ${c.close.toFixed(2)}`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(rect.width - 170, Math.max(8, e.clientX - rect.left + 12)) + "px";
+    tip.style.top = "10px";
+  });
+  $("chartCanvas").addEventListener("mouseleave", () => {
+    $("chartTooltip").style.display = "none";
+  });
+
+  $("toggleEma").addEventListener("change", () => candles.length && drawCandles(candles, levels));
+  $("toggleLevels").addEventListener("change", () => candles.length && drawCandles(candles, levels));
+
+  async function fetchCandles(symbol, tf) {
+    if (getMode() === "broker") {
+      return buildSimulatedCandles(symbol);
+    }
     const proxy = $("proxyUrlInput").value.trim();
     if (proxy) {
       try {
-        const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=M5`, { signal: AbortSignal.timeout(4000) });
+        const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(tf)}`, { signal: AbortSignal.timeout(5000) });
         if (res.ok) {
           const data = await res.json();
-          const vals = data?.timeframes?.M5?.values;
+          const tfObj = data?.timeframes?.[tf] || Object.values(data?.timeframes || {})[0];
+          const vals = tfObj?.values;
           if (Array.isArray(vals) && vals.length > 20) {
-            $("statusBanner").textContent = "Data proxy aktif (cached). Eksekusi order tetap manual di Exness Cent IDR.";
-            return vals.slice(-60).map((v) => Number(v.close));
+            const parsed = vals.slice(-60).map((v) => {
+              const close = Number(v.close);
+              const open = Number(v.open ?? close);
+              const high = Number(v.high ?? Math.max(open, close));
+              const low = Number(v.low ?? Math.min(open, close));
+              return { open, high, low, close, datetime: v.datetime || "" };
+            }).filter((c) => Number.isFinite(c.close));
+            if (parsed.length > 20) {
+              $("statusBanner").textContent = `Opsi 1 aktif: Data proxy ${symbol} (${tf}) cached. Eksekusi order tetap manual di Exness Cent IDR.`;
+              return parsed;
+            }
           }
         }
       } catch (_) {}
     }
-    $("statusBanner").textContent = "Mode simulasi lokal aktif (tanpa backend proxy). Eksekusi order tetap manual di Exness Cent IDR.";
-    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
-    const amp = symbol === "BTCUSD" ? 180 : 3.2;
-    return Array.from({ length: 60 }, (_, i) =>
-      base + Math.sin(i / 4) * amp + (Math.random() - 0.5) * amp * 0.6
-    );
+    $("statusBanner").textContent = "Opsi 1 fallback: simulasi lokal aktif (proxy belum merespons). Eksekusi order tetap manual di Exness Cent IDR.";
+    return buildSimulatedCandles(symbol);
   }
 
   async function runAnalysis(force = false) {
@@ -319,12 +528,16 @@
     lastRunAt = now;
 
     const symbol = $("symbolSelect").value;
-    series = await fetchSeries(symbol);
-    const last = series[series.length - 1];
-    const ema20 = series.slice(-20).reduce((a, b) => a + b, 0) / 20;
-    const ema50 = series.slice(-50).reduce((a, b) => a + b, 0) / 50;
+    const tf = $("tfSelect").value;
+    candles = await fetchCandles(symbol, tf);
+    const closes = candles.map((c) => c.close);
+    const last = closes[closes.length - 1];
+    const ema20Arr = calcEMA(closes, 20);
+    const ema50Arr = calcEMA(closes, 50);
+    const ema20 = ema20Arr[ema20Arr.length - 1];
+    const ema50 = ema50Arr[ema50Arr.length - 1];
+    const rsi = calcRSI(closes, 14);
     const atr = symbol === "BTCUSD" ? 310 : 4.65;
-    const rsi = 53.96;
 
     $("ema20Val").textContent = ema20.toFixed(2);
     $("ema50Val").textContent = ema50.toFixed(2);
@@ -338,25 +551,34 @@
     const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
     const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
     const tp3 = Number((isSell ? entry - slDist * 5.0 : entry + slDist * 5.0).toFixed(2));
+    levels = { entry, sl, tp1, tp2, tp3 };
 
     const spread = Math.max(0.05, Number($("spreadInput").value) || 0.65);
     const spreadOk = spread <= slDist * 0.15;
     const newsOk = $("newsSelect").value === "no";
     const split = Math.max(1, Number($("splitSelect").value) || 2);
     const dailyOk = lossCount < split;
-    const score = (spreadOk ? 20 : 0) + (newsOk ? 20 : 0) + (dailyOk ? 25 : 0) + 15; // max 80
+    const score = (spreadOk ? 20 : 0) + (newsOk ? 20 : 0) + (dailyOk ? 25 : 0) + 15;
     const canEntry = spreadOk && newsOk && dailyOk && score >= 75;
 
-    $("signalTitle").textContent = `${isSell ? "SELL LIMIT" : "BUY LIMIT"} • Sweep Reversal (${symbol})`;
-    $("signalMeta").textContent = `Update ${new Date().toLocaleTimeString("id-ID")} WIB • Mode Guardrail Pro`;
+    $("signalTitle").textContent = `${isSell ? "SELL LIMIT" : "BUY LIMIT"} • Sweep Reversal (${symbol} ${tf})`;
+    $("signalMeta").textContent = `Update ${new Date().toLocaleTimeString("id-ID")} WIB • Mode ${getMode() === "broker" ? "Opsi 2 (Broker SS)" : "Opsi 1 (Proxy)"}`;
     $("entryVal").textContent = entry.toFixed(2);
     $("slVal").textContent = sl.toFixed(2);
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("scoreVal").textContent = `${score}% • RR 1:1.8`;
 
     const pill = $("decisionPill");
-    pill.textContent = canEntry ? "SIAP CEK ENTRY" : "JANGAN ENTRY";
-    pill.className = "pill " + (canEntry ? "ok" : "bad");
+    if (!dailyOk) {
+      pill.textContent = "LOCKED (STOP)";
+      pill.className = "pill warn";
+    } else if (canEntry) {
+      pill.textContent = "SIAP CEK ENTRY";
+      pill.className = "pill ok";
+    } else {
+      pill.textContent = "JANGAN ENTRY";
+      pill.className = "pill bad";
+    }
 
     const checks = [
       ["Spread maksimal 15% jarak SL", spreadOk],
@@ -368,7 +590,7 @@
       `<li><span>${label}</span><span class="${ok ? "badge-ok" : "badge-bad"}">${ok ? "LOLOS" : "GAGAL"}</span></li>`
     ).join("");
 
-    drawChart(series, entry, sl, tp1);
+    drawCandles(candles, levels);
   }
 
   $("toggleAutoBtn").addEventListener("click", () => {
@@ -377,6 +599,8 @@
     $("toggleAutoBtn").classList.toggle("primary", autoEnabled);
   });
   $("runNowBtn").addEventListener("click", () => runAnalysis(true));
+  $("tfSelect").addEventListener("change", () => runAnalysis(true));
+  $("symbolSelect").addEventListener("change", () => runAnalysis(true));
   $("intervalSelect").addEventListener("change", () => {
     remainingSec = Number($("intervalSelect").value);
   });
@@ -394,6 +618,7 @@
     $("countdownPill").textContent = `Next run: ${remainingSec}s`;
   }, 1000);
 
+  applyModeUI();
   updateRiskUI();
   runAnalysis(true);
 })();
