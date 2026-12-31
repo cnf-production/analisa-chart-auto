@@ -93,7 +93,7 @@
   <div class="topbar">
     <div class="brand">
       <h1>Analisa Chart Otomatis v2</h1>
-      <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time & Broker SS Gate)</small>
+      <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time &amp; Broker SS Gate)</small>
     </div>
     <div class="controls">
       <select id="symbolSelect">
@@ -129,7 +129,7 @@
     </button>
     <button id="modeBrokerBtn" class="mode-btn" type="button">
       Opsi 2: Upload SS / Broker Guardrail
-      <small>Fokus referensi chart Exness Cent IDR + cek spread & batas rugi</small>
+      <small>Fokus referensi chart Exness Cent IDR + cek spread &amp; batas rugi</small>
     </button>
   </div>
 
@@ -255,6 +255,7 @@
   const COOLDOWN_MS = 25000;
   const MODE_KEY = "analisa_v2_mode";
   const PROXY_KEY = "analisa_v2_proxy";
+  const DEFAULT_PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
   let autoEnabled = true;
   let lastRunAt = 0;
   let remainingSec = 120;
@@ -266,9 +267,12 @@
   const $ = (id) => document.getElementById(id);
 
   const savedProxy = localStorage.getItem(PROXY_KEY);
-  if (savedProxy) $("proxyUrlInput").value = savedProxy;
+  $("proxyUrlInput").value = savedProxy || DEFAULT_PROXY;
+  if (!savedProxy) localStorage.setItem(PROXY_KEY, DEFAULT_PROXY);
   $("proxyUrlInput").addEventListener("change", () => {
-    localStorage.setItem(PROXY_KEY, $("proxyUrlInput").value.trim());
+    const val = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
+    $("proxyUrlInput").value = val;
+    localStorage.setItem(PROXY_KEY, val);
   });
 
   function getMode() {
@@ -494,29 +498,36 @@
     if (getMode() === "broker") {
       return buildSimulatedCandles(symbol);
     }
-    const proxy = $("proxyUrlInput").value.trim();
-    if (proxy) {
-      try {
-        const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(tf)}`, { signal: AbortSignal.timeout(5000) });
-        if (res.ok) {
-          const data = await res.json();
-          const tfObj = data?.timeframes?.[tf] || Object.values(data?.timeframes || {})[0];
-          const vals = tfObj?.values;
-          if (Array.isArray(vals) && vals.length > 20) {
-            const parsed = vals.slice(-60).map((v) => {
-              const close = Number(v.close);
-              const open = Number(v.open ?? close);
-              const high = Number(v.high ?? Math.max(open, close));
-              const low = Number(v.low ?? Math.min(open, close));
-              return { open, high, low, close, datetime: v.datetime || "" };
-            }).filter((c) => Number.isFinite(c.close));
-            if (parsed.length > 20) {
-              $("statusBanner").textContent = `Opsi 1 aktif: Data proxy ${symbol} (${tf}) cached. Eksekusi order tetap manual di Exness Cent IDR.`;
-              return parsed;
+    const proxy = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(tf)}`, { signal: controller.signal });
+      if (res.ok) {
+        const data = await res.json();
+        const tfObj = data?.timeframes?.[tf] || Object.values(data?.timeframes || {})[0];
+        const vals = tfObj?.values;
+        if (Array.isArray(vals) && vals.length > 20) {
+          const parsed = vals.map((v) => {
+            const close = Number(v.close);
+            const open = Number(v.open ?? close);
+            const high = Number(v.high ?? Math.max(open, close));
+            const low = Number(v.low ?? Math.min(open, close));
+            return { open, high, low, close, datetime: v.datetime || "" };
+          }).filter((c) => Number.isFinite(c.close));
+          if (parsed.length > 20) {
+            if (parsed[0].datetime && parsed[parsed.length - 1].datetime && parsed[0].datetime > parsed[parsed.length - 1].datetime) {
+              parsed.reverse();
             }
+            const sliced = parsed.slice(-60);
+            $("statusBanner").textContent = `Opsi 1 aktif: Data proxy ${symbol} (${tf}) cached. Eksekusi order tetap manual di Exness Cent IDR.`;
+            return sliced;
           }
         }
-      } catch (_) {}
+      }
+    } catch (_) {}
+    finally {
+      clearTimeout(timer);
     }
     $("statusBanner").textContent = "Opsi 1 fallback: simulasi lokal aktif (proxy belum merespons). Eksekusi order tetap manual di Exness Cent IDR.";
     return buildSimulatedCandles(symbol);
@@ -546,7 +557,8 @@
 
     const isSell = ema20 <= ema50;
     const slDist = symbol === "BTCUSD" ? 420 : 2.5;
-    const entry = Number((last + (isSell ? 1.2 : -1.2)).toFixed(2));
+    const entryOffset = symbol === "BTCUSD" ? 120 : 1.2;
+    const entry = Number((last + (isSell ? entryOffset : -entryOffset)).toFixed(2));
     const sl = Number((isSell ? entry + slDist : entry - slDist).toFixed(2));
     const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
     const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
