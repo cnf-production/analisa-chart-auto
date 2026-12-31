@@ -1,9 +1,9 @@
-html_v3_6_copy = """<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.6 — Lightweight Charts & Scaling Lot</title>
+<title>Analisa Chart v3.7 — Lightweight Charts & SS Confirm</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root, [data-theme="dark"] {
@@ -29,13 +29,13 @@ html_v3_6_copy = """<!DOCTYPE html>
   button { cursor:pointer; }
   button.active { background:var(--accent); color:#f8fafc; border-color:#6b7280; }
   .chart-box {
-    width:100%; height:68dvh; min-height:440px;
+    width:100%; height:66dvh; min-height:420px;
     border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--panel);
   }
   .boxes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   @media (max-width:680px) {
     .boxes { grid-template-columns:repeat(2,1fr); }
-    .chart-box { height:62dvh; min-height:390px; }
+    .chart-box { height:58dvh; min-height:360px; }
   }
   .box { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:9px 11px; }
   .box small { display:block; color:var(--muted); font-size:0.7rem; text-transform:uppercase; }
@@ -52,6 +52,16 @@ html_v3_6_copy = """<!DOCTYPE html>
   }
   .foot input { width:98px; padding:4px 7px; }
   .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem; }
+  .ss-panel {
+    display:none; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:8px 10px;
+  }
+  .ss-panel.show { display:flex; }
+  .ss-thumb {
+    width:84px; height:54px; object-fit:cover; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+  }
+  .ss-fields { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ss-fields input { width:105px; padding:5px 7px; font-size:0.78rem; }
 </style>
 </head>
 <body>
@@ -70,12 +80,31 @@ html_v3_6_copy = """<!DOCTYPE html>
       </div>
     </div>
     <div class="group">
-      <button type="button" id="pollBtn" title="Polling otomatis 30d (default OFF)">Auto 30d</button>
+      <button type="button" id="ssBtn">Import SS</button>
+      <input type="file" id="ssFile" accept="image/*" style="display:none;" />
+      <button type="button" id="pollBtn" title="Polling otomatis 10d (default OFF)">Auto 10d</button>
       <button type="button" id="linesBtn" class="active">Garis</button>
       <button type="button" id="resetLinesBtn">Reset Garis</button>
       <button type="button" id="runBtn">Update</button>
       <button type="button" id="copyBtn">Salin</button>
       <button type="button" id="themeBtn">☾</button>
+    </div>
+  </div>
+
+  <div class="ss-panel" id="ssPanel">
+    <div class="group">
+      <img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />
+      <div>
+        <div style="font-size:0.78rem; font-weight:700;">Preview SS MT5 (Snapshot — Wajib Konfirmasi)</div>
+        <div class="muted" id="ssStatus">Belum ada gambar. Isi Bid/Ask & Spread lalu klik Terapkan.</div>
+      </div>
+    </div>
+    <div class="ss-fields">
+      <input type="number" id="ssBidInput" placeholder="Bid" step="0.01" />
+      <input type="number" id="ssAskInput" placeholder="Ask" step="0.01" />
+      <input type="number" id="ssSpreadInput" placeholder="Spread" step="0.01" />
+      <button type="button" id="ssApplyBtn">Terapkan</button>
+      <button type="button" id="ssClearBtn">Hapus</button>
     </div>
   </div>
 
@@ -98,7 +127,7 @@ html_v3_6_copy = """<!DOCTYPE html>
       <label class="muted">MT5 Ref</label>
       <input type="number" id="mt5RefInput" placeholder="Bid/Ask" step="0.01" />
       <label class="muted">Spread</label>
-      <input type="number" id="spreadInput" value="0.65" step="0.05" />
+      <input type="number" id="spreadInput" value="0.20" step="0.05" />
       <button type="button" id="lossBtn">+Loss</button>
       <button type="button" id="resetLossBtn">Reset</button>
     </div>
@@ -110,7 +139,7 @@ html_v3_6_copy = """<!DOCTYPE html>
   const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
   const DAILY_LIMIT = 500000, SPLIT = 2, PIP_VAL = 1500;
-  const STORE_KEY = "lwc_v36_state";
+  const STORE_KEY = "lwc_v37_state";
 
   function todayKey() {
     const d = new Date();
@@ -123,18 +152,18 @@ html_v3_6_copy = """<!DOCTYPE html>
       const lossCount = s.day === todayKey() ? Number(s.lossCount || 0) : 0;
       return {
         lossCount: Math.max(0, Math.min(SPLIT, lossCount)),
-        spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.65,
+        spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
         theme: s.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
-      return { lossCount: 0, spread: 0.65, theme: "dark" };
+      return { lossCount: 0, spread: 0.20, theme: "dark" };
     }
   }
 
   const saved = loadSaved();
   document.documentElement.setAttribute("data-theme", saved.theme);
 
-  let tf = "M5", lossCount = saved.lossCount, autoPoll = false, showLines = true;
+  let tf = "M5", lossCount = saved.lossCount, autoPoll = false, showLines = true, ssConfirmed = false;
   let chart = null, series = null, priceLines = [], lastRows = [], lastSource = "Fallback";
   let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00", tier: "STOP 0.00x" };
 
@@ -147,7 +176,7 @@ html_v3_6_copy = """<!DOCTYPE html>
       localStorage.setItem(STORE_KEY, JSON.stringify({
         day: todayKey(),
         lossCount,
-        spread: Number($("spreadInput").value) || 0.65,
+        spread: Number($("spreadInput").value) || 0.20,
         theme: document.documentElement.getAttribute("data-theme")
       }));
     } catch (_) {}
@@ -206,7 +235,7 @@ html_v3_6_copy = """<!DOCTYPE html>
   function buildFallback(symbol, interval) {
     const step = TF_SEC[interval] || 300;
     const now = Math.floor(Date.now() / 1000);
-    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
+    const base = symbol === "BTCUSD" ? 96400 : 3551.2;
     const amp = symbol === "BTCUSD" ? 180 : 3.2;
     let p = base;
     return Array.from({ length: 120 }, (_, i) => {
@@ -286,7 +315,7 @@ html_v3_6_copy = """<!DOCTYPE html>
     const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
     const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
 
-    const spread = Math.max(0.05, Number($("spreadInput").value) || 0.65);
+    const spread = Math.max(0.01, Number($("spreadInput").value) || 0.20);
     const spreadOk = spread <= slDist * 0.15;
     const dailyOk = lossCount < SPLIT;
     const strength = calcStrength(closes, ema20, ema50, slDist, spread, isFallback);
@@ -319,7 +348,7 @@ html_v3_6_copy = """<!DOCTYPE html>
     const tag = $("gateTag");
     if (!dailyOk) { tag.textContent = "STOP HARIAN"; tag.className = "tag bad"; }
     else if (isFallback) { tag.textContent = "TAHAN (FALLBACK)"; tag.className = "tag warn"; }
-    else if (canOrder) { tag.textContent = "SIAP PENDING"; tag.className = "tag ok"; }
+    else if (canOrder) { tag.textContent = ssConfirmed ? "SIAP (SS OK)" : "SIAP PENDING"; tag.className = "tag ok"; }
     else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
 
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -344,6 +373,56 @@ html_v3_6_copy = """<!DOCTYPE html>
     computeLevelsAndGuardrail(lastRows, isFallback);
   }
 
+  // SS Import + Manual Confirm (Option A)
+  $("ssBtn").addEventListener("click", () => {
+    $("ssPanel").classList.toggle("show");
+    $("ssFile").click();
+  });
+  $("ssFile").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    $("ssThumb").src = url;
+    $("ssPanel").classList.add("show");
+    ssConfirmed = false;
+    $("ssStatus").textContent = `Snapshot dimuat (${file.name}). Isi Bid/Ask & Spread lalu klik Terapkan.`;
+  });
+  $("ssBidInput").addEventListener("input", () => {
+    const bid = Number($("ssBidInput").value);
+    const ask = Number($("ssAskInput").value);
+    if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
+      $("ssSpreadInput").value = (ask - bid).toFixed(2);
+    }
+  });
+  $("ssAskInput").addEventListener("input", () => {
+    const bid = Number($("ssBidInput").value);
+    const ask = Number($("ssAskInput").value);
+    if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
+      $("ssSpreadInput").value = (ask - bid).toFixed(2);
+    }
+  });
+  $("ssApplyBtn").addEventListener("click", () => {
+    const bid = Number($("ssBidInput").value);
+    const spread = Number($("ssSpreadInput").value);
+    if (Number.isFinite(bid) && bid > 0) $("mt5RefInput").value = bid.toFixed(2);
+    if (Number.isFinite(spread) && spread > 0) {
+      $("spreadInput").value = spread.toFixed(2);
+      saveState();
+    }
+    ssConfirmed = true;
+    $("ssStatus").textContent = "Dikonfirmasi ke MT5 Ref & Spread (tetap cek quote berjalan).";
+    analyze(false);
+  });
+  $("ssClearBtn").addEventListener("click", () => {
+    $("ssThumb").removeAttribute("src");
+    $("ssBidInput").value = "";
+    $("ssAskInput").value = "";
+    $("ssSpreadInput").value = "";
+    ssConfirmed = false;
+    $("ssStatus").textContent = "Belum ada gambar. Isi Bid/Ask & Spread lalu klik Terapkan.";
+    analyze(false);
+  });
+
   document.querySelectorAll("#tfGroup button").forEach((b) => b.addEventListener("click", () => {
     tf = b.dataset.tf;
     document.querySelectorAll("#tfGroup button").forEach((x) => x.classList.toggle("active", x === b));
@@ -365,7 +444,7 @@ html_v3_6_copy = """<!DOCTYPE html>
   });
   $("symbolSelect").addEventListener("change", () => analyze(true));
   $("runBtn").addEventListener("click", () => analyze(true));
-  $("mt5RefInput").addEventListener("input", () => analyze(false));
+  $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; analyze(false); });
   $("spreadInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; saveState(); analyze(false); });
   $("resetLossBtn").addEventListener("click", () => { lossCount = 0; saveState(); analyze(false); });
@@ -394,7 +473,7 @@ html_v3_6_copy = """<!DOCTYPE html>
     chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
   });
 
-  setInterval(() => { if (!document.hidden && autoPoll) analyze(true); }, 30000);
+  setInterval(() => { if (!document.hidden && autoPoll) analyze(true); }, 10000);
   initChart();
   analyze(true);
 })();
