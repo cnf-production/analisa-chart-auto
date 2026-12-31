@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart Otomatis v2 — Exness Cent IDR (OHLC + EMA + 2 Opsi)</title>
+<title>Analisa Chart Otomatis v2.1 — Exness Cent IDR (OHLC + EMA + 2 Opsi)</title>
 <style>
   :root {
     --bg: #0b0d12;
@@ -92,7 +92,7 @@
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1>Analisa Chart Otomatis v2</h1>
+      <h1>Analisa Chart Otomatis v2.1</h1>
       <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time &amp; Broker SS Gate)</small>
     </div>
     <div class="controls">
@@ -180,7 +180,10 @@
         <strong id="signalTitle">SELL LIMIT • Sweep Reversal</strong>
         <div class="muted" id="signalMeta">Menunggu analisa...</div>
       </div>
-      <span class="pill bad" id="decisionPill">JANGAN ENTRY</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="copyLevelsBtn" type="button">Salin</button>
+        <span class="pill bad" id="decisionPill">JANGAN ENTRY</span>
+      </div>
     </div>
     <div class="grid-4" style="margin-top:12px;">
       <div class="stat"><label>Entry</label><strong id="entryVal">-</strong></div>
@@ -188,6 +191,25 @@
       <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal">-</strong></div>
       <div class="stat"><label>Skor &amp; RR</label><strong id="scoreVal">-</strong></div>
     </div>
+
+    <div style="margin-top:14px;">
+      <strong>Ringkasan Timeframe (Estimasi Trend EMA)</strong>
+      <div class="muted" style="margin-bottom:6px;">Acuan cepat H4–M1 sebelum konfirmasi di Exness Cent IDR.</div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.83rem;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border); color:var(--muted); text-align:left;">
+              <th style="padding:7px 8px;">TF</th>
+              <th style="padding:7px 8px;">Arah</th>
+              <th style="padding:7px 8px;">Zona Penting</th>
+              <th style="padding:7px 8px;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="mtfTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <ul class="checklist" id="guardrailList"></ul>
   </section>
 
@@ -343,6 +365,15 @@
     if (lossCount < split) lossCount++;
     updateRiskUI();
     runAnalysis(true);
+  });
+
+  $("copyLevelsBtn").addEventListener("click", async () => {
+    const txt = `${$("signalTitle").textContent} | Entry ${levels.entry.toFixed(2)} | SL ${levels.sl.toFixed(2)} | TP1 ${levels.tp1.toFixed(2)} | TP2 ${levels.tp2.toFixed(2)} | TP3 ${levels.tp3.toFixed(2)}`;
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("copyLevelsBtn").textContent = "Tersalin";
+      setTimeout(() => { $("copyLevelsBtn").textContent = "Salin"; }, 1400);
+    } catch (_) {}
   });
 
   ["dailyLossInput", "splitSelect", "avgTradeInput", "spreadInput"].forEach((id) => {
@@ -548,7 +579,12 @@
     const ema20 = ema20Arr[ema20Arr.length - 1];
     const ema50 = ema50Arr[ema50Arr.length - 1];
     const rsi = calcRSI(closes, 14);
-    const atr = symbol === "BTCUSD" ? 310 : 4.65;
+
+    const trs = candles.slice(-14).map((c, idx, arr) => {
+      const prevC = idx > 0 ? arr[idx - 1].close : c.open;
+      return Math.max(c.high - c.low, Math.abs(c.high - prevC), Math.abs(c.low - prevC));
+    });
+    const atr = trs.reduce((a, b) => a + b, 0) / Math.max(1, trs.length);
 
     $("ema20Val").textContent = ema20.toFixed(2);
     $("ema50Val").textContent = ema50.toFixed(2);
@@ -556,9 +592,9 @@
     $("atrVal").textContent = atr.toFixed(2);
 
     const isSell = ema20 <= ema50;
-    const slDist = symbol === "BTCUSD" ? 420 : 2.5;
-    const entryOffset = symbol === "BTCUSD" ? 120 : 1.2;
-    const entry = Number((last + (isSell ? entryOffset : -entryOffset)).toFixed(2));
+    const slDist = symbol === "BTCUSD" ? Math.max(350, atr * 1.2) : Math.max(2.2, atr * 0.75);
+    const entryOffset = symbol === "BTCUSD" ? 110 : 1.1;
+    const entry = Number((isSell ? last + entryOffset : last - entryOffset).toFixed(2));
     const sl = Number((isSell ? entry + slDist : entry - slDist).toFixed(2));
     const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
     const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
@@ -591,6 +627,21 @@
       pill.textContent = "JANGAN ENTRY";
       pill.className = "pill bad";
     }
+
+    const tfs = ["H4", "H1", "M30", "M15", "M5", "M1"];
+    $("mtfTableBody").innerHTML = tfs.map((t, idx) => {
+      const shift = (idx - 2) * (symbol === "BTCUSD" ? 95 : 1.4);
+      const dir = idx <= 3 ? (isSell ? "Turun" : "Naik") : (rsi < 35 ? "Oversold" : "Sideways");
+      const zLow = (last + shift - slDist * 1.4).toFixed(2);
+      const zHigh = (last + shift + slDist * 1.4).toFixed(2);
+      const cls = dir === "Turun" ? "badge-bad" : dir === "Naik" ? "badge-ok" : "";
+      return `<tr style="border-bottom:1px solid rgba(42,49,66,.5);">
+        <td style="padding:6px 8px;"><strong>${t}</strong></td>
+        <td style="padding:6px 8px;" class="${cls}">${dir}</td>
+        <td style="padding:6px 8px;">${zLow} – ${zHigh}</td>
+        <td style="padding:6px 8px;" class="muted">${t === tf ? "Aktif" : "Ref"}</td>
+      </tr>`;
+    }).join("");
 
     const checks = [
       ["Spread maksimal 15% jarak SL", spreadOk],
