@@ -3,38 +3,46 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart Otomatis v2.3 — Exness Cent IDR</title>
+<title>Analisa Chart Otomatis v2.4 — Exness Cent IDR</title>
 <style>
   :root,
   [data-theme="dark"] {
-    --bg: #09090b;
-    --panel: #18181b;
-    --panel-2: #27272a;
-    --border: #3f3f46;
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --accent: #f59e0b;
+    --bg: #0c0e12;
+    --panel: #14171d;
+    --panel-2: #1d2129;
+    --panel-3: #252a34;
+    --border: #2e3440;
+    --border-soft: #232832;
+    --text: #e6e8ec;
+    --muted: #9aa1ad;
+    --accent: #525866;
+    --accent-text: #f3f4f6;
     --ok: #22c55e;
     --bad: #ef4444;
     --info: #38bdf8;
-    --canvas-bg: #111114;
-    --grid: rgba(161,161,170,0.14);
-    --tooltip-bg: rgba(24,24,27,.97);
+    --canvas-bg: #101318;
+    --axis-bg: #151920;
+    --grid: rgba(154,161,173,0.12);
+    --tooltip-bg: rgba(20,23,29,.97);
   }
   [data-theme="light"] {
-    --bg: #e4e4e7;
-    --panel: #ffffff;
-    --panel-2: #f4f4f5;
+    --bg: #e5e7eb;
+    --panel: #f8fafc;
+    --panel-2: #eef2f6;
+    --panel-3: #e2e8f0;
     --border: #cbd5e1;
+    --border-soft: #dbe2ea;
     --text: #0f172a;
     --muted: #475569;
-    --accent: #d97706;
+    --accent: #334155;
+    --accent-text: #f8fafc;
     --ok: #16a34a;
     --bad: #dc2626;
     --info: #0284c7;
-    --canvas-bg: #fafafa;
+    --canvas-bg: #f1f5f9;
+    --axis-bg: #e2e8f0;
     --grid: rgba(15,23,42,0.09);
-    --tooltip-bg: rgba(255,255,255,.98);
+    --tooltip-bg: rgba(248,250,252,.98);
   }
   * { box-sizing: border-box; }
   body {
@@ -49,86 +57,93 @@
     display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
   }
-  .brand h1 { margin: 0; font-size: 1.08rem; }
+  .brand h1 { margin: 0; font-size: 1.08rem; letter-spacing: -0.01em; }
   .brand small { color: var(--muted); font-size: 0.8rem; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   select, button, input {
     background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-    border-radius: 10px; padding: 8px 11px; font-size: 0.85rem;
+    border-radius: 10px; padding: 8px 11px; font-size: 0.84rem;
   }
-  button { cursor: pointer; font-weight: 600; }
-  button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
-  button.active-mode { background: var(--accent); color: #111; border-color: var(--accent); }
+  button { cursor: pointer; font-weight: 600; transition: background .15s ease, border-color .15s ease; }
+  button:hover { background: var(--panel-3); }
+  button.primary, button.active-mode {
+    background: var(--accent); color: var(--accent-text); border-color: #6b7280;
+  }
+  [data-theme="light"] button.primary,
+  [data-theme="light"] button.active-mode {
+    background: var(--accent); color: var(--accent-text); border-color: #475569;
+  }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-    background: var(--panel-2); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
   }
-  .pill.bad { color: #fecaca; border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.16); }
-  .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.55); background: rgba(34,197,94,.16); }
-  .pill.warn { color: #fde68a; border-color: rgba(245,158,11,.55); background: rgba(245,158,11,.16); }
+  .pill.bad { color: #fca5a5; border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.14); }
+  .pill.ok { color: #86efac; border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.14); }
+  .pill.warn { color: #d1d5db; border-color: rgba(156,163,175,.45); background: rgba(156,163,175,.14); }
   [data-theme="light"] .pill.bad { color: #991b1b; background: rgba(220,38,38,.12); }
   [data-theme="light"] .pill.ok { color: #166534; background: rgba(22,163,74,.12); }
-  [data-theme="light"] .pill.warn { color: #92400e; background: rgba(217,119,6,.14); }
+  [data-theme="light"] .pill.warn { color: #334155; background: rgba(100,116,139,.14); }
   .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
   @media (max-width: 680px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
-  .tab-btn { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
-  .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  .tab-btn { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); }
+  .tab-btn.active { background: var(--panel-3); color: var(--text); border-color: #6b7280; }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px;
   }
   .mode-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .mode-btn { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); text-align: left; }
-  .mode-btn small { display: block; opacity: 0.85; font-weight: 400; font-size: 0.75rem; }
+  .mode-btn small { display: block; color: var(--muted); font-weight: 400; font-size: 0.75rem; }
+  .mode-btn.active-mode small { color: var(--accent-text); opacity: 0.85; }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px; }
   .stat label { display: block; color: var(--muted); font-size: 0.75rem; }
-  .stat strong { font-size: 1.05rem; }
+  .stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
   .checklist { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
   .checklist li {
     display: flex; justify-content: space-between; gap: 10px;
-    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem;
+    background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem;
   }
   .badge-ok { color: var(--ok); font-weight: 700; }
   .badge-bad { color: var(--bad); font-weight: 700; }
   .canvas-wrap { position: relative; }
   canvas {
-    width: 100%; height: 360px; background: var(--canvas-bg);
+    width: 100%; height: 380px; background: var(--canvas-bg);
     border-radius: 12px; border: 1px solid var(--border); display: block; cursor: grab;
   }
   canvas.dragging { cursor: grabbing; }
   .tooltip {
     position: absolute; pointer-events: none; background: var(--tooltip-bg); color: var(--text);
     border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.75rem;
-    display: none; z-index: 5;
+    display: none; z-index: 5; font-variant-numeric: tabular-nums;
   }
   .hidden { display: none; }
   .muted { color: var(--muted); font-size: 0.84rem; }
   .banner-note {
-    background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #fde68a;
-    border-radius: 12px; padding: 10px 12px; font-size: 0.84rem; margin-bottom: 12px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 12px; padding: 10px 12px; font-size: 0.83rem; margin-bottom: 12px;
   }
-  [data-theme="light"] .banner-note { color: #92400e; background: rgba(217,119,6,.12); }
-  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.78rem; color: var(--muted); align-items: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 0.78rem; color: var(--muted); align-items: center; }
   .legend span, .legend label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
   .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
   .ss-preview { max-width: 100%; max-height: 240px; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: none; }
   .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .chip { padding: 7px 11px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.82rem; }
-  .chip.active { background: var(--accent); color: #111; border-color: var(--accent); }
-  .history-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .chip { padding: 7px 11px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+  .chip.active { background: var(--accent); color: var(--accent-text); border-color: #6b7280; }
+  .history-item { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
   .history-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.84rem; }
   .history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-top: 8px; font-size: 0.78rem; }
-  .history-cell { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 5px 7px; }
+  .history-cell { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 8px; padding: 5px 7px; font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1>Analisa Chart Otomatis v2.3</h1>
-      <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time &amp; Broker SS Gate)</small>
+      <h1>Analisa Chart Otomatis v2.4</h1>
+      <small>Exness Cent IDR • Tema Hitam Abu-Abu • OHLC + EMA + Price Axis</small>
     </div>
     <div class="controls">
       <select id="symbolSelect">
@@ -151,7 +166,7 @@
       <button id="toggleAutoBtn" class="primary">Auto-Run: ON</button>
       <button id="runNowBtn">Analisa Sekarang</button>
       <button id="testConnBtn" type="button">Tes Koneksi</button>
-      <button id="toggleThemeBtn" type="button" title="Ganti Tema Gelap/Terang">☾ Dark</button>
+      <button id="toggleThemeBtn" type="button" title="Ganti Tema Gelap/Terang">☾ Abu Gelap</button>
     </div>
   </div>
 
@@ -191,13 +206,13 @@
       </div>
     </div>
     <div class="canvas-wrap">
-      <canvas id="chartCanvas" width="1000" height="360"></canvas>
+      <canvas id="chartCanvas" width="1080" height="380"></canvas>
       <div class="tooltip" id="chartTooltip"></div>
     </div>
     <div class="legend">
-      <label><input type="checkbox" id="toggleEma" checked /> <i class="dot" style="background:#f59e0b"></i>EMA 20 &amp; <i class="dot" style="background:#38bdf8"></i>EMA 50</label>
-      <label><input type="checkbox" id="toggleLevels" checked /> <i class="dot" style="background:#ef4444"></i>SL / <i class="dot" style="background:#eab308"></i>ENT / <i class="dot" style="background:#22c55e"></i>TP1–TP3</label>
-      <span class="muted">Catatan: harga API bisa berbeda tipis dari Exness Cent IDR.</span>
+      <label><input type="checkbox" id="toggleEma" checked /> <i class="dot" style="background:#9ca3af"></i>EMA 20 &amp; <i class="dot" style="background:#38bdf8"></i>EMA 50</label>
+      <label><input type="checkbox" id="toggleLevels" checked /> <i class="dot" style="background:#dc2626"></i>SL <i class="dot" style="background:#3b82f6"></i>ENT <i class="dot" style="background:#16a34a"></i>TP1–TP3</label>
+      <span class="muted">Badge harga di kanan otomatis anti-tumpang-tindih.</span>
     </div>
 
     <div id="uploadBox" class="stat hidden" style="margin-top:12px;">
@@ -207,10 +222,10 @@
     </div>
 
     <div class="grid-4" style="margin-top:12px;">
-      <div class="stat"><label>EMA 20</label><strong id="ema20Val">-</strong></div>
-      <div class="stat"><label>EMA 50</label><strong id="ema50Val">-</strong></div>
-      <div class="stat"><label>RSI 14</label><strong id="rsiVal">-</strong></div>
-      <div class="stat"><label>ATR 14</label><strong id="atrVal">-</strong></div>
+      <div class="stat"><label>EMA 20</label><strong id="ema20Val" class="mono">-</strong></div>
+      <div class="stat"><label>EMA 50</label><strong id="ema50Val" class="mono">-</strong></div>
+      <div class="stat"><label>RSI 14</label><strong id="rsiVal" class="mono">-</strong></div>
+      <div class="stat"><label>ATR 14</label><strong id="atrVal" class="mono">-</strong></div>
     </div>
   </section>
 
@@ -226,14 +241,14 @@
       </div>
     </div>
     <div class="grid-4" style="margin-top:12px;">
-      <div class="stat"><label>Entry</label><strong id="entryVal">-</strong></div>
-      <div class="stat"><label>Stop Loss (SL)</label><strong id="slVal">-</strong></div>
-      <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal">-</strong></div>
-      <div class="stat"><label>Skor &amp; RR</label><strong id="scoreVal">-</strong></div>
+      <div class="stat"><label>Entry</label><strong id="entryVal" class="mono">-</strong></div>
+      <div class="stat"><label>Stop Loss (SL)</label><strong id="slVal" class="mono">-</strong></div>
+      <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal" class="mono">-</strong></div>
+      <div class="stat"><label>Skor &amp; RR</label><strong id="scoreVal" class="mono">-</strong></div>
     </div>
     <div class="grid-2" style="margin-top:10px;">
-      <div class="stat"><label>Saran Lot (Cent)</label><strong id="lotOut">-</strong></div>
-      <div class="stat"><label>Est. Rugi SL</label><strong id="estLossOut">-</strong></div>
+      <div class="stat"><label>Saran Lot (Cent)</label><strong id="lotOut" class="mono">-</strong></div>
+      <div class="stat"><label>Est. Rugi SL</label><strong id="estLossOut" class="mono">-</strong></div>
     </div>
 
     <div style="margin-top:14px;">
@@ -287,8 +302,8 @@
       </div>
     </div>
     <div class="grid-4" style="margin-top:12px;">
-      <div class="stat"><label>Maks Rugi / Trade</label><strong id="maxPerTradeOut">-</strong></div>
-      <div class="stat"><label>Maks Loss Beruntun</label><strong id="maxStreakOut">-</strong></div>
+      <div class="stat"><label>Maks Rugi / Trade</label><strong id="maxPerTradeOut" class="mono">-</strong></div>
+      <div class="stat"><label>Maks Loss Beruntun</label><strong id="maxStreakOut" class="mono">-</strong></div>
       <div class="stat"><label>Status Harian</label><strong id="dailyStatusOut">AMAN (0 Loss)</strong></div>
       <div class="stat">
         <label>Aksi Cepat</label>
@@ -365,7 +380,7 @@
   let remainingSec = 120;
   let lossCount = 0;
   let candles = [];
-  let levels = { entry: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0 };
+  let levels = { entry: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, last: 0 };
   let plotGeom = null;
 
   let viewCount = 60;
@@ -380,7 +395,7 @@
     const next = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem(THEME_KEY, next);
-    $("toggleThemeBtn").textContent = next === "light" ? "☀ Light" : "☾ Dark";
+    $("toggleThemeBtn").textContent = next === "light" ? "☀ Abu Terang" : "☾ Abu Gelap";
     if (candles.length) drawCandles(candles, levels);
   }
   applyTheme(localStorage.getItem(THEME_KEY) || "dark");
@@ -468,6 +483,7 @@
       ["chart", "hasil", "risk", "history", "setup"].forEach((t) => {
         $("tab-" + t).classList.toggle("hidden", t !== target);
       });
+      if (target === "chart" && candles.length) drawCandles(candles, levels);
     });
   });
 
@@ -538,7 +554,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "history-analisa-v2.3.json";
+    a.download = "history-analisa-v2.4.json";
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -608,8 +624,21 @@
 
   function drawCandles(data, lv) {
     const canvas = $("chartCanvas");
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(320, Math.round(rect.width || 1000));
+    const cssH = 380;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+      canvas.width = cssW * dpr;
+      canvas.height = cssH * dpr;
+    }
     const ctx = canvas.getContext("2d");
-    const w = canvas.width, h = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const w = cssW, h = cssH;
+    const axisW = 104;
+    const plotW = Math.max(120, w - axisW - 8);
     ctx.clearRect(0, 0, w, h);
 
     const { slice, start } = getVisibleCandles(data);
@@ -618,44 +647,49 @@
     const allCloses = data.map((c) => c.close);
     const ema20 = calcEMA(allCloses, 20).slice(start, start + slice.length);
     const ema50 = calcEMA(allCloses, 50).slice(start, start + slice.length);
-
     $("zoomPill").textContent = viewOffset > 0 ? `${slice.length} bar (-${viewOffset})` : `${slice.length} bar`;
 
     const showEma = $("toggleEma").checked;
     const showLevels = $("toggleLevels").checked;
 
     const pricePool = slice.flatMap((c) => [c.high, c.low]);
-    if (showLevels) pricePool.push(lv.sl, lv.entry, lv.tp1, lv.tp2, lv.tp3);
-    const minP = Math.min(...pricePool);
-    const maxP = Math.max(...pricePool);
-    const pad = (maxP - minP) * 0.08 || 1;
-    const toY = (p) => h - 24 - ((p - (minP - pad)) / ((maxP + pad) - (minP - pad))) * (h - 48);
+    if (showLevels && lv.entry) pricePool.push(lv.sl, lv.entry, lv.tp1, lv.tp2, lv.tp3);
+    const minRaw = Math.min(...pricePool);
+    const maxRaw = Math.max(...pricePool);
+    const pad = (maxRaw - minRaw) * 0.08 || 1;
+    const minP = minRaw - pad, maxP = maxRaw + pad;
+    const toY = (p) => h - 26 - ((p - minP) / (maxP - minP)) * (h - 46);
 
-    const plotW = w - 102;
     const step = plotW / slice.length;
-    const bodyW = Math.max(3, step * 0.62);
-    plotGeom = { plotW, step, toY, minP: minP - pad, maxP: maxP + pad, h, slice };
+    const bodyW = Math.max(3, Math.min(14, step * 0.62));
+    plotGeom = { plotW, step, toY, minP, maxP, h, slice, cssW };
 
     const styles = getComputedStyle(document.documentElement);
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    ctx.strokeStyle = styles.getPropertyValue("--grid").trim() || "rgba(161,161,170,0.14)";
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const y = 22 + ((h - 44) / 4) * i;
+    const gridColor = styles.getPropertyValue("--grid").trim() || "rgba(154,161,173,0.12)";
+    const axisBg = styles.getPropertyValue("--axis-bg").trim() || "#151920";
+    const borderCol = styles.getPropertyValue("--border").trim() || "#2e3440";
+    const mutedCol = styles.getPropertyValue("--muted").trim() || "#9aa1ad";
+
+    ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.textAlign = "left";
+    for (let i = 0; i <= 5; i++) {
+      const ratio = i / 5;
+      const y = 20 + ratio * (h - 46);
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
     }
 
     slice.forEach((c, i) => {
-      const x = 12 + i * step + step * 0.5;
+      const x = 10 + i * step + step * 0.5;
       const bull = c.close >= c.open;
       const color = bull ? "#22c55e" : "#ef4444";
-
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.25;
       ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
 
-      const yOpen = toY(c.open);
-      const yClose = toY(c.close);
+      const yOpen = toY(c.open), yClose = toY(c.close);
       ctx.fillStyle = color;
       ctx.fillRect(x - bodyW / 2, Math.min(yOpen, yClose), bodyW, Math.max(2, Math.abs(yClose - yOpen)));
     });
@@ -665,35 +699,68 @@
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       arr.forEach((v, i) => {
-        const x = 12 + i * step + step * 0.5;
+        const x = 10 + i * step + step * 0.5;
         const y = toY(v);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
     };
     if (showEma) {
-      drawSeries(ema20, "#f59e0b");
+      drawSeries(ema20, isLight ? "#475569" : "#9ca3af");
       drawSeries(ema50, "#38bdf8");
     }
 
-    if (showLevels) {
-      const drawLevel = (price, color, label) => {
-        const y = toY(price);
-        ctx.strokeStyle = color;
+    ctx.fillStyle = axisBg;
+    ctx.fillRect(plotW + 1, 0, axisW + 7, h);
+    ctx.strokeStyle = borderCol;
+    ctx.beginPath(); ctx.moveTo(plotW + 1, 0); ctx.lineTo(plotW + 1, h); ctx.stroke();
+
+    for (let i = 0; i <= 5; i++) {
+      const ratio = i / 5;
+      const y = 20 + ratio * (h - 46);
+      const price = maxP - ratio * (maxP - minP);
+      ctx.fillStyle = mutedCol;
+      ctx.fillText(price.toFixed(2), plotW + 10, y + 4);
+    }
+
+    if (showLevels && lv.entry) {
+      const specs = [
+        { price: lv.sl, bg: "#dc2626", fg: "#ffffff", tag: "SL" },
+        { price: lv.entry, bg: "#2563eb", fg: "#ffffff", tag: "ENT" },
+        { price: lv.last || slice[slice.length - 1].close, bg: "#374151", fg: "#f9fafb", tag: "NOW" },
+        { price: lv.tp1, bg: "#16a34a", fg: "#ffffff", tag: "TP1" },
+        { price: lv.tp2, bg: "#15803d", fg: "#ffffff", tag: "TP2" },
+        { price: lv.tp3, bg: "#166534", fg: "#ffffff", tag: "TP3" }
+      ];
+      const placedY = [];
+      specs.forEach((s) => {
+        let y = toY(s.price);
+        ctx.strokeStyle = s.bg;
         ctx.setLineDash([5, 4]);
+        ctx.lineWidth = s.tag === "NOW" ? 1 : 1.3;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = isLight ? "#0f172a" : color;
-        ctx.font = "11px system-ui";
-        ctx.fillText(`${label} ${price.toFixed(2)}`, plotW + 4, y + 4);
-      };
-      drawLevel(lv.sl, "#ef4444", "SL");
-      drawLevel(lv.entry, "#eab308", "ENT");
-      drawLevel(lv.tp1, "#22c55e", "TP1");
-      drawLevel(lv.tp2, "#16a34a", "TP2");
-      drawLevel(lv.tp3, "#15803d", "TP3");
+
+        while (placedY.some((py) => Math.abs(py - y) < 20)) {
+          y += 20;
+        }
+        y = Math.min(h - 12, Math.max(12, y));
+        placedY.push(y);
+
+        ctx.fillStyle = s.bg;
+        ctx.fillRect(plotW + 4, y - 9, axisW + 2, 18);
+        ctx.fillStyle = s.fg;
+        ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(`${s.tag} ${s.price.toFixed(2)}`, plotW + 7, y + 4);
+      });
     }
   }
+
+  window.addEventListener("resize", () => {
+    if (candles.length && !$("tab-chart").classList.contains("hidden")) {
+      drawCandles(candles, levels);
+    }
+  });
 
   $("chartCanvas").addEventListener("wheel", (e) => {
     if (!candles.length) return;
@@ -715,7 +782,7 @@
   window.addEventListener("mousemove", (e) => {
     if (!isDragging || !plotGeom) return;
     const rect = $("chartCanvas").getBoundingClientRect();
-    const pxPerCandle = Math.max(4, rect.width / Math.max(1, plotGeom.slice.length));
+    const pxPerCandle = Math.max(4, plotGeom.plotW / Math.max(1, plotGeom.slice.length));
     const dxCandles = Math.round((e.clientX - dragStartX) / pxPerCandle);
     viewOffset = dragStartOffset + dxCandles;
     drawCandles(candles, levels);
@@ -730,9 +797,8 @@
   $("chartCanvas").addEventListener("mousemove", (e) => {
     if (isDragging || !candles.length || !plotGeom) return;
     const rect = e.target.getBoundingClientRect();
-    const scaleX = e.target.width / rect.width;
-    const x = (e.clientX - rect.left) * scaleX;
-    const idx = Math.floor((x - 12) / plotGeom.step);
+    const x = (e.clientX - rect.left) * (plotGeom.cssW / Math.max(1, rect.width));
+    const idx = Math.floor((x - 10) / plotGeom.step);
     const tip = $("chartTooltip");
     if (idx < 0 || idx >= plotGeom.slice.length) {
       tip.style.display = "none";
@@ -741,7 +807,7 @@
     const c = plotGeom.slice[idx];
     tip.innerHTML = `<strong>${c.datetime || "Candle #" + (idx + 1)}</strong><br/>O: ${c.open.toFixed(2)} | H: ${c.high.toFixed(2)}<br/>L: ${c.low.toFixed(2)} | C: ${c.close.toFixed(2)}`;
     tip.style.display = "block";
-    tip.style.left = Math.min(rect.width - 170, Math.max(8, e.clientX - rect.left + 12)) + "px";
+    tip.style.left = Math.min(rect.width - 180, Math.max(8, e.clientX - rect.left + 12)) + "px";
     tip.style.top = "10px";
   });
   $("chartCanvas").addEventListener("mouseleave", () => {
@@ -845,7 +911,7 @@
     const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
     const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
     const tp3 = Number((isSell ? entry - slDist * 5.0 : entry + slDist * 5.0).toFixed(2));
-    levels = { entry, sl, tp1, tp2, tp3 };
+    levels = { entry, sl, tp1, tp2, tp3, last };
 
     const spread = Math.max(0.05, Number($("spreadInput").value) || 0.65);
     const spreadOk = spread <= slDist * 0.15;
@@ -888,6 +954,7 @@
       pill.textContent = decision;
       pill.className = "pill ok";
     } else {
+      decision = "JANGAN ENTRY";
       pill.textContent = decision;
       pill.className = "pill bad";
     }
@@ -899,10 +966,10 @@
       const zLow = (last + shift - slDist * 1.4).toFixed(2);
       const zHigh = (last + shift + slDist * 1.4).toFixed(2);
       const cls = dir === "Turun" ? "badge-bad" : dir === "Naik" ? "badge-ok" : "";
-      return `<tr style="border-bottom:1px solid var(--border);">
+      return `<tr style="border-bottom:1px solid var(--border-soft);">
         <td style="padding:6px 8px;"><strong>${t}</strong></td>
         <td style="padding:6px 8px;" class="${cls}">${dir}</td>
-        <td style="padding:6px 8px;">${zLow} – ${zHigh}</td>
+        <td style="padding:6px 8px;" class="mono">${zLow} – ${zHigh}</td>
         <td style="padding:6px 8px;" class="muted">${t === tf ? "Aktif" : "Ref"}</td>
       </tr>`;
     }).join("");
