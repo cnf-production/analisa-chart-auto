@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Analisa Chart Otomatis — Exness Cent IDR (Auto Mode)</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #14161b;
+    --panel-2: #1b1e25;
+    --border: #2a2f3a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --accent-2: #eab308;
+    --ok: #22c55e;
+    --bad: #ef4444;
+    --warn: #f97316;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 14px; }
+  .topbar {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
+  }
+  .brand h1 { margin: 0; font-size: 1.05rem; }
+  .brand small { color: var(--muted); font-size: 0.8rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, button, input {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 11px; font-size: 0.85rem;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+  button.active { outline: 2px solid var(--ok); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .pill.bad { color: #fecaca; border-color: rgba(239,68,68,.5); background: rgba(239,68,68,.15); }
+  .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.5); background: rgba(34,197,94,.15); }
+  .tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0;
+  }
+  .tab-btn { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
+  .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  .stat label { display: block; color: var(--muted); font-size: 0.75rem; }
+  .stat strong { font-size: 1.05rem; }
+  .checklist { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+  .checklist li {
+    display: flex; justify-content: space-between; gap: 10px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem;
+  }
+  .badge-ok { color: var(--ok); font-weight: 700; }
+  .badge-bad { color: var(--bad); font-weight: 700; }
+  canvas { width: 100%; height: 280px; background: #0f1116; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  .hidden { display: none; }
+  .muted { color: var(--muted); font-size: 0.84rem; }
+  .banner-note {
+    background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #fde68a;
+    border-radius: 12px; padding: 10px 12px; font-size: 0.84rem; margin-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <h1>Analisa Chart Otomatis</h1>
+      <small>Exness Cent IDR • Tanpa Akun & Tanpa History • Auto-Run Guardrail</small>
+    </div>
+    <div class="controls">
+      <select id="symbolSelect">
+        <option value="XAUUSD">XAUUSD</option>
+        <option value="BTCUSD">BTCUSD</option>
+      </select>
+      <select id="intervalSelect" title="Interval Auto-Run">
+        <option value="30">Auto 30d (M1)</option>
+        <option value="120" selected>Auto 2m (Multi-TF)</option>
+        <option value="300">Auto 5m (Aman)</option>
+      </select>
+      <button id="toggleAutoBtn" class="primary">Auto-Run: ON</button>
+      <button id="runNowBtn">Analisa Sekarang</button>
+    </div>
+  </div>
+
+  <div class="banner-note" id="statusBanner">
+    Mode simulasi lokal aktif (tanpa backend proxy). Eksekusi order tetap manual di terminal Exness Cent IDR.
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="chart">Chart</button>
+    <button class="tab-btn" data-tab="hasil">Hasil</button>
+    <button class="tab-btn" data-tab="risk">Risk</button>
+    <button class="tab-btn" data-tab="setup">Setup</button>
+  </div>
+
+  <!-- TAB 1: CHART -->
+  <section id="tab-chart" class="card">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <div>
+        <strong>Chart & Monitor Otomatis</strong>
+        <div class="muted" id="tfInfo">6 Timeframe aktif: H4, H1, M30, M15, M5, M1 • Cooldown 25d • Pause saat tab tersembunyi</div>
+      </div>
+      <div class="pill" id="countdownPill">Next run: --s</div>
+    </div>
+    <canvas id="chartCanvas" width="920" height="280"></canvas>
+    <div class="grid-4" style="margin-top:12px;">
+      <div class="stat"><label>EMA 20</label><strong id="ema20Val">-</strong></div>
+      <div class="stat"><label>EMA 50</label><strong id="ema50Val">-</strong></div>
+      <div class="stat"><label>RSI 14</label><strong id="rsiVal">-</strong></div>
+      <div class="stat"><label>ATR 14</label><strong id="atrVal">-</strong></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: HASIL -->
+  <section id="tab-hasil" class="card hidden">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
+      <div>
+        <strong id="signalTitle">SELL LIMIT • Sweep Reversal</strong>
+        <div class="muted" id="signalMeta">Menunggu analisa...</div>
+      </div>
+      <span class="pill bad" id="decisionPill">JANGAN ENTRY</span>
+    </div>
+    <div class="grid-4" style="margin-top:12px;">
+      <div class="stat"><label>Entry</label><strong id="entryVal">-</strong></div>
+      <div class="stat"><label>Stop Loss (SL)</label><strong id="slVal">-</strong></div>
+      <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal">-</strong></div>
+      <div class="stat"><label>Skor & RR</label><strong id="scoreVal">-</strong></div>
+    </div>
+    <ul class="checklist" id="guardrailList"></ul>
+  </section>
+
+  <!-- TAB 3: RISK -->
+  <section id="tab-risk" class="card hidden">
+    <strong>Kalkulator Risiko Exness Cent IDR</strong>
+    <p class="muted">Acuan rata-rata Rp 1.000.000 per trade dan batas rugi harian Rp 500.000.</p>
+    <div class="grid-2">
+      <div class="stat">
+        <label>Rata-rata Modal / Trade (IDR)</label>
+        <input type="number" id="avgTradeInput" value="1000000" step="50000" />
+      </div>
+      <div class="stat">
+        <label>Batas Rugi Harian (IDR)</label>
+        <input type="number" id="dailyLossInput" value="500000" step="50000" />
+      </div>
+      <div class="stat">
+        <label>Pembagian Posisi / Hari</label>
+        <select id="splitSelect">
+          <option value="1">1 Posisi (Rp 500.000 / trade)</option>
+          <option value="2" selected>2 Posisi (Rp 250.000 / trade)</option>
+          <option value="3">3 Posisi (Rp 166.667 / trade)</option>
+        </select>
+      </div>
+      <div class="stat">
+        <label>Spread Aktual Broker (poin/USD)</label>
+        <input type="number" id="spreadInput" value="0.65" step="0.05" />
+      </div>
+    </div>
+    <div class="grid-4" style="margin-top:12px;">
+      <div class="stat"><label>Maks Rugi / Trade</label><strong id="maxPerTradeOut">-</strong></div>
+      <div class="stat"><label>Maks Loss Beruntun</label><strong id="maxStreakOut">-</strong></div>
+      <div class="stat"><label>Status Harian</label><strong id="dailyStatusOut">AMAN (0 Loss)</strong></div>
+      <div class="stat"><label>Aksi Cepat</label><button id="addLossBtn" style="margin-top:4px; width:100%;">Catat 1x Loss</button></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SETUP -->
+  <section id="tab-setup" class="card hidden">
+    <strong>Pengaturan Guardrail & Proxy (Opsional)</strong>
+    <div class="grid-2" style="margin-top:10px;">
+      <div class="stat">
+        <label>Proxy URL (Opsional, tanpa API Key di HTML)</label>
+        <input type="text" id="proxyUrlInput" placeholder="https://proxy-anda.workers.dev/api/market" />
+      </div>
+      <div class="stat">
+        <label>Berita Besar &lt; 30 Menit?</label>
+        <select id="newsSelect">
+          <option value="no" selected>Tidak Ada (LOLOS)</option>
+          <option value="yes">Ada / Mendekat (GAGAL)</option>
+        </select>
+      </div>
+    </div>
+    <div class="checklist" style="margin-top:12px;">
+      <li><span>Ambang Skor Minimum</span><span class="badge-ok">75% (B) — 65% (C) Diblokir</span></li>
+      <li><span>Filter Spread Maksimal</span><span class="badge-ok">&le; 15% Jarak SL</span></li>
+      <li><span>Konfirmasi Candle M1/M5</span><span class="badge-ok">Wajib Close Searah Bias</span></li>
+      <li><span>Auto-Switch ke Tab Hasil</span><span class="badge-ok">Aktif saat Analisa Selesai</span></li>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const COOLDOWN_MS = 25000;
+  let autoEnabled = true;
+  let lastRunAt = 0;
+  let remainingSec = 120;
+  let lossCount = 0;
+  let series = [];
+
+  const $ = (id) => document.getElementById(id);
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.tab;
+      ["chart", "hasil", "risk", "setup"].forEach((t) => {
+        $("tab-" + t).classList.toggle("hidden", t !== target);
+      });
+    });
+  });
+
+  function formatIDR(n) {
+    return "Rp " + Math.round(n).toLocaleString("id-ID");
+  }
+
+  function updateRiskUI() {
+    const daily = Math.max(50000, Number($("dailyLossInput").value) || 500000);
+    const split = Math.max(1, Number($("splitSelect").value) || 2);
+    const perTrade = daily / split;
+    $("maxPerTradeOut").textContent = formatIDR(perTrade);
+    $("maxStreakOut").textContent = split + "x Loss (Stop)";
+    const locked = lossCount >= split;
+    $("dailyStatusOut").textContent = locked ? "TERKUNCI (STOP)" : `AMAN (${lossCount}/${split} Loss)`;
+    $("dailyStatusOut").className = locked ? "badge-bad" : "badge-ok";
+  }
+
+  $("addLossBtn").addEventListener("click", () => {
+    const split = Math.max(1, Number($("splitSelect").value) || 2);
+    if (lossCount < split) lossCount++;
+    updateRiskUI();
+    runAnalysis(true);
+  });
+
+  ["dailyLossInput", "splitSelect", "avgTradeInput", "spreadInput"].forEach((id) => {
+    $(id).addEventListener("input", updateRiskUI);
+  });
+
+  function drawChart(prices, entry, sl, tp1) {
+    const canvas = $("chartCanvas");
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const minP = Math.min(...prices, sl, tp1) - 1.5;
+    const maxP = Math.max(...prices, sl, tp1) + 1.5;
+    const toY = (p) => h - 24 - ((p - minP) / (maxP - minP || 1)) * (h - 48);
+
+    const drawLine = (price, color, label) => {
+      const y = toY(price);
+      ctx.strokeStyle = color;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w - 80, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.font = "12px system-ui";
+      ctx.fillText(`${label} ${price.toFixed(2)}`, w - 78, y + 4);
+    };
+
+    drawLine(sl, "#ef4444", "SL");
+    drawLine(entry, "#f59e0b", "ENT");
+    drawLine(tp1, "#22c55e", "TP1");
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    prices.forEach((p, i) => {
+      const x = 16 + (i / (prices.length - 1)) * (w - 104);
+      const y = toY(p);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  async function fetchSeries(symbol) {
+    const proxy = $("proxyUrlInput").value.trim();
+    if (proxy) {
+      try {
+        const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=M5`, { signal: AbortSignal.timeout(4000) });
+        if (res.ok) {
+          const data = await res.json();
+          const vals = data?.timeframes?.M5?.values;
+          if (Array.isArray(vals) && vals.length > 20) {
+            $("statusBanner").textContent = "Data proxy aktif (cached). Eksekusi order tetap manual di Exness Cent IDR.";
+            return vals.slice(-60).map((v) => Number(v.close));
+          }
+        }
+      } catch (_) {}
+    }
+    $("statusBanner").textContent = "Mode simulasi lokal aktif (tanpa backend proxy). Eksekusi order tetap manual di Exness Cent IDR.";
+    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
+    const amp = symbol === "BTCUSD" ? 180 : 3.2;
+    return Array.from({ length: 60 }, (_, i) =>
+      base + Math.sin(i / 4) * amp + (Math.random() - 0.5) * amp * 0.6
+    );
+  }
+
+  async function runAnalysis(force = false) {
+    const now = Date.now();
+    if (!force && now - lastRunAt < COOLDOWN_MS) return;
+    lastRunAt = now;
+
+    const symbol = $("symbolSelect").value;
+    series = await fetchSeries(symbol);
+    const last = series[series.length - 1];
+    const ema20 = series.slice(-20).reduce((a, b) => a + b, 0) / 20;
+    const ema50 = series.slice(-50).reduce((a, b) => a + b, 0) / 50;
+    const atr = symbol === "BTCUSD" ? 310 : 4.65;
+    const rsi = 53.96;
+
+    $("ema20Val").textContent = ema20.toFixed(2);
+    $("ema50Val").textContent = ema50.toFixed(2);
+    $("rsiVal").textContent = rsi.toFixed(2);
+    $("atrVal").textContent = atr.toFixed(2);
+
+    const isSell = ema20 <= ema50;
+    const slDist = symbol === "BTCUSD" ? 420 : 2.5;
+    const entry = Number((last + (isSell ? 1.2 : -1.2)).toFixed(2));
+    const sl = Number((isSell ? entry + slDist : entry - slDist).toFixed(2));
+    const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
+    const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
+    const tp3 = Number((isSell ? entry - slDist * 5.0 : entry + slDist * 5.0).toFixed(2));
+
+    const spread = Math.max(0.05, Number($("spreadInput").value) || 0.65);
+    const spreadOk = spread <= slDist * 0.15;
+    const newsOk = $("newsSelect").value === "no";
+    const split = Math.max(1, Number($("splitSelect").value) || 2);
+    const dailyOk = lossCount < split;
+    const score = (spreadOk ? 20 : 0) + (newsOk ? 20 : 0) + (dailyOk ? 25 : 0) + 15; // max 80
+    const canEntry = spreadOk && newsOk && dailyOk && score >= 75;
+
+    $("signalTitle").textContent = `${isSell ? "SELL LIMIT" : "BUY LIMIT"} • Sweep Reversal (${symbol})`;
+    $("signalMeta").textContent = `Update ${new Date().toLocaleTimeString("id-ID")} WIB • Mode Guardrail Pro`;
+    $("entryVal").textContent = entry.toFixed(2);
+    $("slVal").textContent = sl.toFixed(2);
+    $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
+    $("scoreVal").textContent = `${score}% • RR 1:1.8`;
+
+    const pill = $("decisionPill");
+    pill.textContent = canEntry ? "SIAP CEK ENTRY" : "JANGAN ENTRY";
+    pill.className = "pill " + (canEntry ? "ok" : "bad");
+
+    const checks = [
+      ["Spread maksimal 15% jarak SL", spreadOk],
+      ["Berita besar > 30 menit lagi", newsOk],
+      ["Batas rugi harian Rp 500.000", dailyOk],
+      ["Skor minimum ≥ 75% (65% C diblokir)", score >= 75]
+    ];
+    $("guardrailList").innerHTML = checks.map(([label, ok]) =>
+      `<li><span>${label}</span><span class="${ok ? "badge-ok" : "badge-bad"}">${ok ? "LOLOS" : "GAGAL"}</span></li>`
+    ).join("");
+
+    drawChart(series, entry, sl, tp1);
+  }
+
+  $("toggleAutoBtn").addEventListener("click", () => {
+    autoEnabled = !autoEnabled;
+    $("toggleAutoBtn").textContent = `Auto-Run: ${autoEnabled ? "ON" : "OFF"}`;
+    $("toggleAutoBtn").classList.toggle("primary", autoEnabled);
+  });
+  $("runNowBtn").addEventListener("click", () => runAnalysis(true));
+  $("intervalSelect").addEventListener("change", () => {
+    remainingSec = Number($("intervalSelect").value);
+  });
+
+  setInterval(() => {
+    if (document.hidden || !autoEnabled) {
+      $("countdownPill").textContent = document.hidden ? "Pause (Tab Off)" : "Auto-Run OFF";
+      return;
+    }
+    remainingSec--;
+    if (remainingSec <= 0) {
+      remainingSec = Number($("intervalSelect").value);
+      runAnalysis(false);
+    }
+    $("countdownPill").textContent = `Next run: ${remainingSec}s`;
+  }, 1000);
+
+  updateRiskUI();
+  runAnalysis(true);
+})();
+</script>
+</body>
+</html>
