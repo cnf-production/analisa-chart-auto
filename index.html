@@ -3,28 +3,28 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart Otomatis v2.2 — Exness Cent IDR (OHLC + EMA + 2 Opsi)</title>
+<title>Analisa Chart Otomatis v2.3 — Exness Cent IDR (OHLC + EMA + 2 Opsi)</title>
 <style>
   :root,
   [data-theme="dark"] {
-    --bg: #0b0d12;
-    --panel: #13161f;
-    --panel-2: #1a1e2a;
-    --border: #2a3142;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
+    --bg: #09090b;
+    --panel: #18181b;
+    --panel-2: #27272a;
+    --border: #3f3f46;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
     --accent: #f59e0b;
     --ok: #22c55e;
     --bad: #ef4444;
     --info: #38bdf8;
-    --canvas-bg: #0d1017;
-    --grid: rgba(148,163,184,0.12);
-    --tooltip-bg: rgba(15,23,42,.95);
+    --canvas-bg: #111114;
+    --grid: rgba(161,161,170,0.14);
+    --tooltip-bg: rgba(24,24,27,.97);
   }
   [data-theme="light"] {
-    --bg: #f1f5f9;
+    --bg: #e4e4e7;
     --panel: #ffffff;
-    --panel-2: #f8fafc;
+    --panel-2: #f4f4f5;
     --border: #cbd5e1;
     --text: #0f172a;
     --muted: #475569;
@@ -32,9 +32,9 @@
     --ok: #16a34a;
     --bad: #dc2626;
     --info: #0284c7;
-    --canvas-bg: #f8fafc;
+    --canvas-bg: #fafafa;
     --grid: rgba(15,23,42,0.09);
-    --tooltip-bg: rgba(255,255,255,.97);
+    --tooltip-bg: rgba(255,255,255,.98);
   }
   * { box-sizing: border-box; }
   body {
@@ -119,7 +119,7 @@
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1>Analisa Chart Otomatis v2.2</h1>
+      <h1>Analisa Chart Otomatis v2.3</h1>
       <small>Exness Cent IDR • OHLC + EMA • 2 Opsi (Proxy Real-Time &amp; Broker SS Gate)</small>
     </div>
     <div class="controls">
@@ -223,6 +223,10 @@
       <div class="stat"><label>TP1 / TP2 / TP3</label><strong id="tpVal">-</strong></div>
       <div class="stat"><label>Skor &amp; RR</label><strong id="scoreVal">-</strong></div>
     </div>
+    <div class="grid-2" style="margin-top:10px;">
+      <div class="stat"><label>Saran Lot (Cent)</label><strong id="lotOut">-</strong></div>
+      <div class="stat"><label>Est. Rugi SL</label><strong id="estLossOut">-</strong></div>
+    </div>
 
     <div style="margin-top:14px;">
       <strong>Ringkasan Timeframe (Estimasi Trend EMA)</strong>
@@ -270,6 +274,10 @@
         <label>Spread Aktual Broker (poin/USD)</label>
         <input type="number" id="spreadInput" value="0.65" step="0.05" />
       </div>
+      <div class="stat">
+        <label>Nilai / 1 Lot Cent / 1 USD (IDR)</label>
+        <input type="number" id="pipValueInput" value="1500" step="100" />
+      </div>
     </div>
     <div class="grid-4" style="margin-top:12px;">
       <div class="stat"><label>Maks Rugi / Trade</label><strong id="maxPerTradeOut">-</strong></div>
@@ -310,6 +318,7 @@
   const MODE_KEY = "analisa_v2_mode";
   const PROXY_KEY = "analisa_v2_proxy";
   const THEME_KEY = "analisa_v2_theme";
+  const PIP_KEY = "analisa_v2_pip_value";
   const DEFAULT_PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
 
   let autoEnabled = true;
@@ -348,6 +357,15 @@
     const val = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
     $("proxyUrlInput").value = val;
     localStorage.setItem(PROXY_KEY, val);
+  });
+
+  const savedPip = localStorage.getItem(PIP_KEY);
+  if (savedPip) $("pipValueInput").value = savedPip;
+  $("pipValueInput").addEventListener("change", () => {
+    const val = Math.max(100, Number($("pipValueInput").value) || 1500);
+    $("pipValueInput").value = val;
+    localStorage.setItem(PIP_KEY, String(val));
+    runAnalysis(true);
   });
 
   function getMode() {
@@ -421,7 +439,8 @@
   });
 
   $("copyLevelsBtn").addEventListener("click", async () => {
-    const txt = `${$("signalTitle").textContent} | Entry ${levels.entry.toFixed(2)} | SL ${levels.sl.toFixed(2)} | TP1 ${levels.tp1.toFixed(2)} | TP2 ${levels.tp2.toFixed(2)} | TP3 ${levels.tp3.toFixed(2)}`;
+    const lotTxt = $("lotOut").textContent;
+    const txt = `${$("signalTitle").textContent} | Entry ${levels.entry.toFixed(2)} | SL ${levels.sl.toFixed(2)} | TP1 ${levels.tp1.toFixed(2)} | TP2 ${levels.tp2.toFixed(2)} | TP3 ${levels.tp3.toFixed(2)} | Lot ${lotTxt}`;
     try {
       await navigator.clipboard.writeText(txt);
       $("copyLevelsBtn").textContent = "Tersalin";
@@ -516,7 +535,7 @@
 
     const styles = getComputedStyle(document.documentElement);
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    ctx.strokeStyle = styles.getPropertyValue("--grid").trim() || "rgba(148,163,184,0.12)";
+    ctx.strokeStyle = styles.getPropertyValue("--grid").trim() || "rgba(161,161,170,0.14)";
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = 22 + ((h - 44) / 4) * i;
@@ -718,6 +737,19 @@
     const dailyOk = lossCount < split;
     const score = (spreadOk ? 20 : 0) + (newsOk ? 20 : 0) + (dailyOk ? 25 : 0) + 15;
     const canEntry = spreadOk && newsOk && dailyOk && score >= 75;
+
+    const slPoints = Math.max(0.1, Math.abs(sl - entry));
+    const dailyLimit = Math.max(50000, Number($("dailyLossInput").value) || 500000);
+    const maxRiskTrade = dailyLimit / split;
+    const pipValuePerLot = Math.max(100, Number($("pipValueInput").value) || 1500);
+    let suggestedLot = 0;
+    if (canEntry) {
+      const rawLot = maxRiskTrade / (slPoints * pipValuePerLot);
+      suggestedLot = Math.max(0.01, Math.floor(rawLot * 100) / 100);
+    }
+    const estLossIdr = suggestedLot * slPoints * pipValuePerLot;
+    $("lotOut").textContent = suggestedLot === 0 ? "0.00 (NO-TRADE)" : suggestedLot.toFixed(2);
+    $("estLossOut").textContent = suggestedLot === 0 ? "Rp 0" : formatIDR(estLossIdr);
 
     $("signalTitle").textContent = `${isSell ? "SELL LIMIT" : "BUY LIMIT"} • Sweep Reversal (${symbol} ${tf})`;
     $("signalMeta").textContent = `Update ${new Date().toLocaleTimeString("id-ID")} WIB • Mode ${getMode() === "broker" ? "Opsi 2 (Broker SS)" : "Opsi 1 (Proxy)"}`;
