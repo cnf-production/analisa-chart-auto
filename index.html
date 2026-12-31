@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart Otomatis v2.8 — TradingView Embed & Exness Cent IDR</title>
+<title>Analisa Chart Otomatis v2.9 — Ringkas (TV + Hasil + Risk + History)</title>
 <script src="https://s3.tradingview.com/tv.js"></script>
 <style>
   :root,
@@ -20,7 +20,6 @@
     --accent-text: #f3f4f6;
     --ok: #22c55e;
     --bad: #ef4444;
-    --info: #38bdf8;
   }
   [data-theme="light"] {
     --bg: #e5e7eb;
@@ -35,7 +34,6 @@
     --accent-text: #f8fafc;
     --ok: #16a34a;
     --bad: #dc2626;
-    --info: #0284c7;
   }
   * { box-sizing: border-box; }
   body {
@@ -45,76 +43,63 @@
     color: var(--text);
     line-height: 1.45;
   }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 14px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 14px; }
   .topbar {
     display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
     background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
   }
-  .brand h1 { margin: 0; font-size: 1.08rem; letter-spacing: -0.01em; }
-  .brand small { color: var(--muted); font-size: 0.8rem; }
+  .brand h1 { margin: 0; font-size: 1.06rem; }
+  .brand small { color: var(--muted); font-size: 0.78rem; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   select, button, input {
     background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
     border-radius: 10px; padding: 8px 11px; font-size: 0.84rem;
   }
-  button { cursor: pointer; font-weight: 600; transition: background .15s ease, border-color .15s ease; }
+  button { cursor: pointer; font-weight: 600; }
   button:hover:not(:disabled) { background: var(--panel-3); }
   button:disabled { opacity: 0.6; cursor: wait; }
-  button.primary, button.active-mode {
-    background: var(--accent); color: var(--accent-text); border-color: #6b7280;
-  }
+  button.primary, button.active-mode { background: var(--accent); color: var(--accent-text); border-color: #6b7280; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
-    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--border);
   }
   .pill.bad { color: #fca5a5; border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.14); }
   .pill.ok { color: #86efac; border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.14); }
   .pill.warn { color: #d1d5db; border-color: rgba(156,163,175,.45); background: rgba(156,163,175,.14); }
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
-  @media (max-width: 680px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
   .tab-btn { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); }
   .tab-btn.active { background: var(--panel-3); color: var(--text); border-color: #6b7280; }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px;
-  }
-  .mode-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .mode-btn { padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); text-align: left; }
-  .mode-btn small { display: block; color: var(--muted); font-weight: 400; font-size: 0.75rem; }
-  .mode-btn.active-mode small { color: var(--accent-text); opacity: 0.85; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .stat { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px; }
-  .stat label { display: block; color: var(--muted); font-size: 0.75rem; }
-  .stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-  .checklist { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
-  .checklist li {
-    display: flex; justify-content: space-between; gap: 10px;
-    background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem;
-  }
-  .badge-ok { color: var(--ok); font-weight: 700; }
-  .badge-bad { color: var(--bad); font-weight: 700; }
+  .stat label { display: block; color: var(--muted); font-size: 0.74rem; }
+  .stat strong { font-size: 1.03rem; font-variant-numeric: tabular-nums; }
   .tv-wrap {
-    width: 100%; height: 460px; border-radius: 12px; overflow: hidden;
+    width: 100%; height: 470px; border-radius: 12px; overflow: hidden;
     border: 1px solid var(--border); background: var(--panel-2);
   }
   .tv-wrap > div { width: 100%; height: 100%; }
-  .hidden { display: none; }
-  .muted { color: var(--muted); font-size: 0.84rem; }
-  .banner-note {
-    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
-    border-radius: 12px; padding: 10px 12px; font-size: 0.83rem; margin-bottom: 12px;
-  }
-  .ss-preview { max-width: 100%; max-height: 240px; border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: none; }
-  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .chip { padding: 7px 11px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
-  .chip.active { background: var(--accent); color: var(--accent-text); border-color: #6b7280; }
   .tf-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .tf-chip { padding: 6px 10px; border-radius: 9px; font-size: 0.78rem; }
   .tf-chip.active { background: var(--accent); color: var(--accent-text); border-color: #6b7280; }
+  .checklist { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+  .checklist li {
+    display: flex; justify-content: space-between; gap: 10px;
+    background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 10px; font-size: 0.84rem;
+  }
+  .badge-ok { color: var(--ok); font-weight: 700; }
+  .badge-bad { color: var(--bad); font-weight: 700; }
+  .hidden { display: none; }
+  .muted { color: var(--muted); font-size: 0.82rem; }
+  .banner-note {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 12px; padding: 9px 12px; font-size: 0.82rem; margin-bottom: 12px;
+  }
   .history-item { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
-  .history-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.84rem; }
-  .history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-top: 8px; font-size: 0.78rem; }
+  .history-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.83rem; }
+  .history-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; font-size: 0.78rem; }
   .history-cell { background: var(--panel); border: 1px solid var(--border-soft); border-radius: 8px; padding: 5px 7px; font-variant-numeric: tabular-nums; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 </style>
@@ -123,8 +108,8 @@
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1>Analisa Chart Otomatis v2.8</h1>
-      <small>Exness Cent IDR • TradingView Embed • Guardrail &amp; Lot Cent</small>
+      <h1>Analisa Chart Otomatis v2.9</h1>
+      <small>Exness Cent IDR • TradingView + Hasil + Risk + History</small>
     </div>
     <div class="controls">
       <select id="symbolSelect">
@@ -139,31 +124,13 @@
         <option value="H1">H1</option>
         <option value="H4">H4</option>
       </select>
-      <select id="intervalSelect" title="Interval Auto-Run">
-        <option value="30">Auto 30d (M1)</option>
-        <option value="120" selected>Auto 2m (Multi-TF)</option>
-        <option value="300">Auto 5m (Aman)</option>
-      </select>
-      <button id="toggleAutoBtn" class="primary" type="button">Auto-Run: ON</button>
-      <button id="runNowBtn" type="button">Analisa Sekarang</button>
-      <button id="testConnBtn" type="button">Tes Koneksi</button>
-      <button id="toggleThemeBtn" type="button" title="Ganti Tema Gelap/Terang">☾ Abu Gelap</button>
+      <button id="runNowBtn" type="button">Analisa Manual</button>
+      <button id="toggleThemeBtn" type="button">☾ Gelap</button>
     </div>
   </div>
 
   <div class="banner-note" id="statusBanner">
-    Harga widget TradingView dapat berbeda tipis dari MT5 Exness Cent IDR. Eksekusi order tetap manual di MT5.
-  </div>
-
-  <div class="mode-bar">
-    <button id="modeProxyBtn" class="mode-btn active-mode" type="button">
-      Opsi 1: Real-Time Proxy + Fallback
-      <small>Ambil OHLC via Cloudflare Worker (fallback simulasi lokal)</small>
-    </button>
-    <button id="modeBrokerBtn" class="mode-btn" type="button">
-      Opsi 2: Upload SS / Broker Guardrail
-      <small>Fokus referensi chart Exness Cent IDR + cek spread &amp; batas rugi</small>
-    </button>
+    Widget TradingView tidak menampilkan garis SL/TP otomatis; cek level di tab Hasil lalu verifikasi Bid/Ask di MT5 Exness Cent IDR.
   </div>
 
   <div class="tabs">
@@ -171,20 +138,18 @@
     <button class="tab-btn" data-tab="hasil" type="button">Hasil</button>
     <button class="tab-btn" data-tab="risk" type="button">Risk</button>
     <button class="tab-btn" data-tab="history" type="button">History</button>
-    <button class="tab-btn" data-tab="setup" type="button">Setup</button>
   </div>
 
-  <!-- TAB 1: CHART (TradingView Embed) -->
+  <!-- TAB 1: CHART -->
   <section id="tab-chart" class="card">
     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
       <div>
-        <strong>TradingView Embedded Chart</strong>
-        <div class="muted" id="tfInfo">Sumbu harga, zoom, dan indikator bawaan TradingView • Klik TF untuk sinkronisasi</div>
+        <strong>TradingView Chart</strong>
+        <div class="muted">Struktur &amp; indikator bawaan TradingView • Tanpa auto-run</div>
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <button id="reloadTvBtn" type="button">Reload Chart</button>
+        <button id="reloadTvBtn" type="button">Reload</button>
         <div class="pill" id="tvSymPill">OANDA:XAUUSD • 5</div>
-        <div class="pill" id="countdownPill">Next run: --s</div>
       </div>
     </div>
 
@@ -199,19 +164,6 @@
 
     <div class="tv-wrap">
       <div id="tv_chart_container"></div>
-    </div>
-
-    <div id="uploadBox" class="stat hidden" style="margin-top:12px;">
-      <label>Upload Screenshot Chart Exness Cent IDR (Opsi 2)</label>
-      <input type="file" id="ssInput" accept="image/*" style="margin-top:6px; width:100%;" />
-      <img id="ssPreview" class="ss-preview" alt="Preview Screenshot Chart" />
-    </div>
-
-    <div class="grid-4" style="margin-top:12px;">
-      <div class="stat"><label>EMA 20 (Est.)</label><strong id="ema20Val" class="mono">-</strong></div>
-      <div class="stat"><label>EMA 50 (Est.)</label><strong id="ema50Val" class="mono">-</strong></div>
-      <div class="stat"><label>RSI 14 (Est.)</label><strong id="rsiVal" class="mono">-</strong></div>
-      <div class="stat"><label>ATR 14 (Est.)</label><strong id="atrVal" class="mono">-</strong></div>
     </div>
   </section>
 
@@ -237,34 +189,14 @@
       <div class="stat"><label>Saran Lot (Cent)</label><strong id="lotOut" class="mono">-</strong></div>
       <div class="stat"><label>Est. Rugi SL</label><strong id="estLossOut" class="mono">-</strong></div>
     </div>
-
-    <div style="margin-top:14px;">
-      <strong>Ringkasan Timeframe (Estimasi Trend EMA)</strong>
-      <div class="muted" style="margin-bottom:6px;">Acuan cepat H4–M1 sebelum konfirmasi di MT5 Exness Cent IDR.</div>
-      <div style="overflow-x:auto;">
-        <table style="width:100%; border-collapse:collapse; font-size:0.83rem;">
-          <thead>
-            <tr style="border-bottom:1px solid var(--border); color:var(--muted); text-align:left;">
-              <th style="padding:7px 8px;">TF</th>
-              <th style="padding:7px 8px;">Arah</th>
-              <th style="padding:7px 8px;">Zona Penting</th>
-              <th style="padding:7px 8px;">Status</th>
-            </tr>
-          </thead>
-          <tbody id="mtfTableBody"></tbody>
-        </table>
-      </div>
-    </div>
-
     <ul class="checklist" id="guardrailList"></ul>
   </section>
 
   <!-- TAB 3: RISK -->
   <section id="tab-risk" class="card hidden">
-    <strong>Kalkulator Risiko Exness Cent IDR</strong>
-    <p class="muted">Acuan rata-rata Rp 1.000.000 per trade dan batas rugi harian Rp 500.000. Isi Ask/Bid dari MT5 bila ingin cek spread aktual.</p>
+    <strong>Risiko Exness Cent IDR</strong>
+    <p class="muted">Batas rugi harian Rp 500.000 (acuan rata-rata Rp 1.000.000/trade). Isi Ask/Bid MT5 untuk spread aktual.</p>
     <div class="grid-2">
-      <div class="stat"><label>Rata-rata Modal / Trade (IDR)</label><input type="number" id="avgTradeInput" value="1000000" step="50000" /></div>
       <div class="stat"><label>Batas Rugi Harian (IDR)</label><input type="number" id="dailyLossInput" value="500000" step="50000" /></div>
       <div class="stat">
         <label>Pembagian Posisi / Hari</label>
@@ -274,17 +206,25 @@
           <option value="3">3 Posisi (Rp 166.667 / trade)</option>
         </select>
       </div>
-      <div class="stat"><label>Spread Aktual Broker (poin/USD)</label><input type="number" id="spreadInput" value="0.65" step="0.05" /></div>
-      <div class="stat"><label>Ask MT5 (Opsional)</label><input type="number" id="askInput" placeholder="contoh: 3565.45" step="0.01" /></div>
-      <div class="stat"><label>Bid MT5 (Opsional)</label><input type="number" id="bidInput" placeholder="contoh: 3565.25" step="0.01" /></div>
+      <div class="stat"><label>Ask MT5</label><input type="number" id="askInput" placeholder="3565.45" step="0.01" /></div>
+      <div class="stat"><label>Bid MT5</label><input type="number" id="bidInput" placeholder="3565.25" step="0.01" /></div>
+      <div class="stat"><label>Spread (poin/USD)</label><input type="number" id="spreadInput" value="0.65" step="0.05" /></div>
       <div class="stat"><label>Nilai / 1 Lot Cent / 1 USD (IDR)</label><input type="number" id="pipValueInput" value="1500" step="100" /></div>
+      <div class="stat">
+        <label>Berita Besar &lt; 30 Menit?</label>
+        <select id="newsSelect">
+          <option value="no" selected>Tidak Ada (LOLOS)</option>
+          <option value="yes">Ada / Mendekat (GAGAL)</option>
+        </select>
+      </div>
+      <div class="stat"><label>Proxy URL (Opsional)</label><input type="text" id="proxyUrlInput" placeholder="https://analisa-proxy.qc-8a2.workers.dev/api/market" /></div>
     </div>
     <div class="grid-4" style="margin-top:12px;">
       <div class="stat"><label>Maks Rugi / Trade</label><strong id="maxPerTradeOut" class="mono">-</strong></div>
       <div class="stat"><label>Maks Loss Beruntun</label><strong id="maxStreakOut" class="mono">-</strong></div>
       <div class="stat"><label>Status Harian</label><strong id="dailyStatusOut">AMAN (0 Loss)</strong></div>
       <div class="stat">
-        <label>Aksi Cepat</label>
+        <label>Aksi</label>
         <div style="display:flex; gap:6px; margin-top:4px;">
           <button id="addLossBtn" type="button" style="flex:1;">+1 Loss</button>
           <button id="resetLossBtn" type="button">Reset</button>
@@ -298,63 +238,29 @@
     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
       <div>
         <strong id="historyTitle">History Analisa (0)</strong>
-        <div class="muted">Tersimpan lokal di browser (maks 30 entri).</div>
+        <div class="muted">Lokal browser (maks 30 entri).</div>
       </div>
       <div style="display:flex; gap:8px;">
-        <button id="downloadHistoryBtn" type="button">Download JSON</button>
+        <button id="downloadHistoryBtn" type="button">JSON</button>
         <button id="clearHistoryBtn" type="button">Hapus</button>
       </div>
     </div>
     <div id="historyList"></div>
   </section>
-
-  <!-- TAB 5: SETUP -->
-  <section id="tab-setup" class="card hidden">
-    <strong>Pengaturan Guardrail &amp; Proxy (Tanpa API Key di HTML)</strong>
-    <div class="grid-2" style="margin-top:10px;">
-      <div class="stat"><label>Proxy URL (Cloudflare Worker /api/market)</label><input type="text" id="proxyUrlInput" placeholder="https://analisa-proxy.qc-8a2.workers.dev/api/market" /></div>
-      <div class="stat">
-        <label>Berita Besar &lt; 30 Menit?</label>
-        <select id="newsSelect">
-          <option value="no" selected>Tidak Ada (LOLOS)</option>
-          <option value="yes">Ada / Mendekat (GAGAL)</option>
-        </select>
-      </div>
-    </div>
-    <div class="stat" style="margin-top:12px;">
-      <label>Fokus Pola Setup</label>
-      <div class="chip-row" id="patternChips">
-        <button type="button" class="chip active" data-pattern="Otomatis (Terbaik)">Otomatis (Terbaik)</button>
-        <button type="button" class="chip" data-pattern="Sweep Reversal">Sweep Reversal</button>
-        <button type="button" class="chip" data-pattern="Order Block Mitigation">Order Block Mitigation</button>
-        <button type="button" class="chip" data-pattern="Breakout Retest">Breakout Retest</button>
-      </div>
-    </div>
-    <div class="checklist" style="margin-top:12px;">
-      <li><span>Ambang Skor Minimum</span><span class="badge-ok">75% (B) — 65% (C) Diblokir</span></li>
-      <li><span>Filter Spread Maksimal</span><span class="badge-ok">&le; 15% Jarak SL</span></li>
-      <li><span>2 Opsi Sumber</span><span class="badge-ok">Real-Time Proxy + Upload SS Gate</span></li>
-      <li><span>Fallback Data</span><span class="badge-ok">Simulasi Lokal Otomatis Jika Proxy Gagal</span></li>
-    </div>
-  </section>
 </div>
 
 <script>
 (() => {
-  const MODE_KEY = "analisa_v2_mode";
-  const PROXY_KEY = "analisa_v2_proxy";
   const THEME_KEY = "analisa_v2_theme";
   const PIP_KEY = "analisa_v2_pip_value";
+  const PROXY_KEY = "analisa_v2_proxy";
   const HISTORY_KEY = "analisa_v2_history";
-  const PATTERN_KEY = "analisa_v2_pattern";
   const DEFAULT_PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
 
   const TV_TF_MAP = { M1: "1", M5: "5", M15: "15", M30: "30", H1: "60", H4: "240" };
   const TV_SYM_MAP = { XAUUSD: "OANDA:XAUUSD", BTCUSD: "BINANCE:BTCUSDT" };
 
-  let autoEnabled = true;
   let isRunning = false;
-  let remainingSec = 120;
   let lossCount = 0;
   let levels = { entry: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0 };
   let lastTvKey = "";
@@ -374,7 +280,7 @@
     lastTvKey = key;
 
     if (typeof TradingView === "undefined") {
-      host.innerHTML = `<div class="muted" style="padding:16px;">Widget TradingView belum termuat. Cek koneksi atau klik Reload Chart.</div>`;
+      host.innerHTML = `<div class="muted" style="padding:16px;">Widget TradingView gagal dimuat. Klik Reload.</div>`;
       return;
     }
     host.innerHTML = "";
@@ -403,90 +309,41 @@
     const next = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem(THEME_KEY, next);
-    $("toggleThemeBtn").textContent = next === "light" ? "☀ Abu Terang" : "☾ Abu Gelap";
+    $("toggleThemeBtn").textContent = next === "light" ? "☀ Terang" : "☾ Gelap";
     mountTvWidget($("symbolSelect").value, $("tfSelect").value, next, true);
   }
   applyTheme(localStorage.getItem(THEME_KEY) || "dark");
-  $("toggleThemeBtn").addEventListener("click", () => {
-    applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
-  });
-  $("reloadTvBtn").addEventListener("click", () => {
-    mountTvWidget($("symbolSelect").value, $("tfSelect").value, document.documentElement.getAttribute("data-theme"), true);
-  });
+  $("toggleThemeBtn").addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+  $("reloadTvBtn").addEventListener("click", () => mountTvWidget($("symbolSelect").value, $("tfSelect").value, document.documentElement.getAttribute("data-theme"), true));
 
   const savedProxy = localStorage.getItem(PROXY_KEY);
   $("proxyUrlInput").value = savedProxy || DEFAULT_PROXY;
-  if (!savedProxy) localStorage.setItem(PROXY_KEY, DEFAULT_PROXY);
-  $("proxyUrlInput").addEventListener("change", () => {
-    const val = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
-    $("proxyUrlInput").value = val;
-    localStorage.setItem(PROXY_KEY, val);
-  });
+  $("proxyUrlInput").addEventListener("change", () => localStorage.setItem(PROXY_KEY, $("proxyUrlInput").value.trim() || DEFAULT_PROXY));
 
   const savedPip = localStorage.getItem(PIP_KEY);
   if (savedPip) $("pipValueInput").value = savedPip;
   $("pipValueInput").addEventListener("change", () => {
-    const val = Math.max(100, Number($("pipValueInput").value) || 1500);
-    $("pipValueInput").value = val;
-    localStorage.setItem(PIP_KEY, String(val));
-    runAnalysis(true);
-  });
-
-  let activePattern = localStorage.getItem(PATTERN_KEY) || "Otomatis (Terbaik)";
-  function syncPatternChips() {
-    document.querySelectorAll("#patternChips .chip").forEach((c) => {
-      c.classList.toggle("active", c.dataset.pattern === activePattern);
-    });
-  }
-  syncPatternChips();
-  document.querySelectorAll("#patternChips .chip").forEach((c) => {
-    c.addEventListener("click", () => {
-      activePattern = c.dataset.pattern;
-      localStorage.setItem(PATTERN_KEY, activePattern);
-      syncPatternChips();
-      runAnalysis(true);
-    });
+    const v = Math.max(100, Number($("pipValueInput").value) || 1500);
+    $("pipValueInput").value = v;
+    localStorage.setItem(PIP_KEY, String(v));
+    runAnalysis();
   });
 
   function syncQuickTf(tf) {
-    document.querySelectorAll("#quickTfBar .tf-chip").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tf === tf);
-    });
+    document.querySelectorAll("#quickTfBar .tf-chip").forEach((b) => b.classList.toggle("active", b.dataset.tf === tf));
   }
-  document.querySelectorAll("#quickTfBar .tf-chip").forEach((b) => {
-    b.addEventListener("click", () => {
-      $("tfSelect").value = b.dataset.tf;
-      syncQuickTf(b.dataset.tf);
-      runAnalysis(true);
-    });
-  });
-
-  function getMode() { return localStorage.getItem(MODE_KEY) || "proxy"; }
-  function applyModeUI() {
-    const isBroker = getMode() === "broker";
-    $("modeProxyBtn").classList.toggle("active-mode", !isBroker);
-    $("modeBrokerBtn").classList.toggle("active-mode", isBroker);
-    $("uploadBox").classList.toggle("hidden", !isBroker);
-  }
-  $("modeProxyBtn").addEventListener("click", () => { localStorage.setItem(MODE_KEY, "proxy"); applyModeUI(); runAnalysis(true); });
-  $("modeBrokerBtn").addEventListener("click", () => { localStorage.setItem(MODE_KEY, "broker"); applyModeUI(); runAnalysis(true); });
-
-  $("ssInput").addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { $("ssPreview").src = reader.result; $("ssPreview").style.display = "block"; };
-    reader.readAsDataURL(file);
-  });
+  document.querySelectorAll("#quickTfBar .tf-chip").forEach((b) => b.addEventListener("click", () => {
+    $("tfSelect").value = b.dataset.tf;
+    syncQuickTf(b.dataset.tf);
+    runAnalysis();
+  }));
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.dataset.tab;
-      ["chart", "hasil", "risk", "history", "setup"].forEach((t) => {
-        $("tab-" + t).classList.toggle("hidden", t !== target);
-      });
+      ["chart", "hasil", "risk", "history"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== target));
       if (target === "chart") mountTvWidget($("symbolSelect").value, $("tfSelect").value, document.documentElement.getAttribute("data-theme"), false);
     });
   });
@@ -494,8 +351,7 @@
   function formatIDR(n) { return "Rp " + Math.round(n).toLocaleString("id-ID"); }
 
   function syncSpreadFromAskBid() {
-    const ask = Number($("askInput").value);
-    const bid = Number($("bidInput").value);
+    const ask = Number($("askInput").value), bid = Number($("bidInput").value);
     if (Number.isFinite(ask) && Number.isFinite(bid) && ask > 0 && bid > 0 && ask >= bid) {
       $("spreadInput").value = (ask - bid).toFixed(2);
     }
@@ -512,8 +368,9 @@
     $("dailyStatusOut").textContent = locked ? "TERKUNCI (STOP)" : `AMAN (${lossCount}/${split} Loss)`;
     $("dailyStatusOut").className = locked ? "badge-bad" : "badge-ok";
   }
-  $("addLossBtn").addEventListener("click", () => { const s = Math.max(1, Number($("splitSelect").value) || 2); if (lossCount < s) lossCount++; updateRiskUI(); runAnalysis(true); });
-  $("resetLossBtn").addEventListener("click", () => { lossCount = 0; updateRiskUI(); runAnalysis(true); });
+  $("addLossBtn").addEventListener("click", () => { const s = Math.max(1, Number($("splitSelect").value) || 2); if (lossCount < s) lossCount++; updateRiskUI(); runAnalysis(); });
+  $("resetLossBtn").addEventListener("click", () => { lossCount = 0; updateRiskUI(); runAnalysis(); });
+  ["dailyLossInput", "splitSelect", "spreadInput"].forEach((id) => $(id).addEventListener("input", updateRiskUI));
 
   function getHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (_) { return []; } }
   function pushHistory(entry) {
@@ -529,7 +386,7 @@
       <div class="history-item">
         <div class="history-top">
           <span><strong>${it.symbol} ${it.tf}</strong> • ${it.side} • <span class="${it.canEntry ? "badge-ok" : "badge-bad"}">${it.decision}</span></span>
-          <span class="muted">${it.time} • Skor ${it.score}%</span>
+          <span class="muted">${it.time} • ${it.score}%</span>
         </div>
         <div class="history-grid">
           <div class="history-cell">Entry: <strong>${it.entry}</strong></div>
@@ -538,13 +395,13 @@
           <div class="history-cell">Lot: <strong>${it.lot}</strong></div>
         </div>
       </div>
-    `).join("") : `<div class="muted">Belum ada history tersimpan.</div>`;
+    `).join("") : `<div class="muted">Belum ada history.</div>`;
   }
   $("clearHistoryBtn").addEventListener("click", () => { localStorage.removeItem(HISTORY_KEY); renderHistory(); });
   $("downloadHistoryBtn").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(getHistory(), null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "history-analisa-v2.8.json"; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = "history-analisa-v2.9.json"; a.click(); URL.revokeObjectURL(url);
   });
 
   $("copyLevelsBtn").addEventListener("click", async () => {
@@ -552,99 +409,63 @@
     try { await navigator.clipboard.writeText(txt); $("copyLevelsBtn").textContent = "Tersalin"; setTimeout(() => { $("copyLevelsBtn").textContent = "Salin"; }, 1400); } catch (_) {}
   });
 
-  ["dailyLossInput", "splitSelect", "avgTradeInput", "spreadInput"].forEach((id) => $(id).addEventListener("input", updateRiskUI));
-
   function calcEMA(values, period) {
     const k = 2 / (period + 1), out = [];
     let prev = values[0];
     for (let i = 0; i < values.length; i++) { prev = i === 0 ? values[i] : values[i] * k + prev * (1 - k); out.push(prev); }
     return out;
   }
-  function calcRSI(values, period = 14) {
-    if (values.length <= period) return 53.96;
-    let gains = 0, losses = 0;
-    for (let i = values.length - period; i < values.length; i++) { const d = values[i] - values[i - 1]; if (d >= 0) gains += d; else losses += Math.abs(d); }
-    if (losses === 0) return 70;
-    return 100 - 100 / (1 + (gains / period) / (losses / period));
-  }
-  function buildSimulatedCandles(symbol) {
+  function buildFallback(symbol) {
     const base = symbol === "BTCUSD" ? 96400 : 3524.5;
     const amp = symbol === "BTCUSD" ? 180 : 3.2;
-    let prevClose = base;
-    return Array.from({ length: 120 }, (_, i) => {
-      const open = prevClose;
+    let prev = base;
+    return Array.from({ length: 80 }, (_, i) => {
+      const open = prev;
       const close = Math.max(1, open + Math.sin(i / 4) * amp * 0.25 + (Math.random() - 0.52) * amp * 0.7);
-      const wick = Math.abs(Math.random()) * amp * 0.45 + 0.3;
-      const high = Math.max(open, close) + wick, low = Math.min(open, close) - wick;
-      prevClose = close;
-      return { open, high, low, close, datetime: `Bar ${i + 1}` };
+      const wick = Math.abs(Math.random()) * amp * 0.4 + 0.3;
+      prev = close;
+      return { open, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick, close };
     });
   }
 
-  async function fetchCandles(symbol, tf) {
-    if (getMode() === "broker") return { data: buildSimulatedCandles(symbol), source: "Broker SS / Lokal" };
+  async function fetchCloses(symbol, tf) {
     const proxy = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
     const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), 7000);
+    const t = setTimeout(() => ac.abort(), 5000);
     try {
       const res = await fetch(`${proxy}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(tf)}`, { signal: ac.signal });
       if (res.ok) {
         const data = await res.json();
         const vals = (data?.timeframes?.[tf] || Object.values(data?.timeframes || {})[0])?.values;
         if (Array.isArray(vals) && vals.length > 20) {
-          const parsed = vals.map((v) => {
-            const close = Number(v.close), open = Number(v.open ?? close);
-            return { open, high: Number(v.high ?? Math.max(open, close)), low: Number(v.low ?? Math.min(open, close)), close, datetime: v.datetime || "" };
-          }).filter((c) => Number.isFinite(c.close));
-          if (parsed.length > 20) {
-            if (parsed[0].datetime && parsed[parsed.length - 1].datetime && parsed[0].datetime > parsed[parsed.length - 1].datetime) parsed.reverse();
-            return { data: parsed.slice(-120), source: `Proxy ${symbol} (${tf})` };
-          }
+          const closes = vals.map((v) => Number(v.close)).filter(Number.isFinite);
+          if (closes.length > 20) return { closes: closes.slice(-100), source: "Proxy" };
         }
       }
     } catch (_) {}
     finally { clearTimeout(t); }
-    return { data: buildSimulatedCandles(symbol), source: "Fallback Lokal" };
+    return { closes: buildFallback(symbol).map((c) => c.close), source: "Fallback" };
   }
-
-  $("testConnBtn").addEventListener("click", async () => {
-    const proxy = $("proxyUrlInput").value.trim() || DEFAULT_PROXY;
-    const sym = $("symbolSelect").value, tf = $("tfSelect").value;
-    $("statusBanner").textContent = "Mengetes koneksi proxy...";
-    try {
-      const res = await fetch(`${proxy}?symbol=${encodeURIComponent(sym)}&tfs=${encodeURIComponent(tf)}`);
-      $("statusBanner").textContent = res.ok ? `Tes Koneksi OK (${res.status}) — Proxy ${sym} ${tf} merespons.` : `Tes Koneksi Gagal (${res.status}) — Fallback lokal aktif.`;
-    } catch (_) {
-      $("statusBanner").textContent = "Tes Koneksi Gagal — Fallback lokal aktif.";
-    }
-  });
 
   async function runAnalysis() {
     if (isRunning) return;
     isRunning = true;
-    const btn = $("runNowBtn"), prevLabel = btn.textContent;
+    const btn = $("runNowBtn"), prev = btn.textContent;
     btn.disabled = true; btn.textContent = "Memproses...";
     try {
       const symbol = $("symbolSelect").value, tf = $("tfSelect").value;
       syncQuickTf(tf);
       mountTvWidget(symbol, tf, document.documentElement.getAttribute("data-theme"), false);
 
-      const res = await fetchCandles(symbol, tf);
-      const closes = res.data.map((c) => c.close);
+      const res = await fetchCloses(symbol, tf);
       const bidManual = Number($("bidInput").value);
-      const last = Number.isFinite(bidManual) && bidManual > 0 ? bidManual : closes.at(-1);
-
-      const ema20 = calcEMA(closes, 20).at(-1), ema50 = calcEMA(closes, 50).at(-1), rsi = calcRSI(closes, 14);
-      const trs = res.data.slice(-14).map((c, i, a) => { const p = i > 0 ? a[i - 1].close : c.open; return Math.max(c.high - c.low, Math.abs(c.high - p), Math.abs(c.low - p)); });
-      const atr = trs.reduce((a, b) => a + b, 0) / Math.max(1, trs.length);
-
-      $("ema20Val").textContent = ema20.toFixed(2); $("ema50Val").textContent = ema50.toFixed(2);
-      $("rsiVal").textContent = rsi.toFixed(2); $("atrVal").textContent = atr.toFixed(2);
+      const last = Number.isFinite(bidManual) && bidManual > 0 ? bidManual : res.closes.at(-1);
+      const ema20 = calcEMA(res.closes, 20).at(-1), ema50 = calcEMA(res.closes, 50).at(-1);
 
       const isSell = ema20 <= ema50;
-      const slDist = symbol === "BTCUSD" ? Math.max(350, atr * 1.2) : Math.max(2.2, atr * 0.75);
-      const entryOffset = symbol === "BTCUSD" ? 110 : 1.1;
-      const entry = Number((isSell ? last + entryOffset : last - entryOffset).toFixed(2));
+      const slDist = symbol === "BTCUSD" ? 420 : 3.2;
+      const off = symbol === "BTCUSD" ? 110 : 1.1;
+      const entry = Number((isSell ? last + off : last - off).toFixed(2));
       const sl = Number((isSell ? entry + slDist : entry - slDist).toFixed(2));
       const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
       const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
@@ -659,14 +480,14 @@
 
       const slPoints = Math.max(0.1, Math.abs(sl - entry));
       const maxRiskTrade = Math.max(50000, Number($("dailyLossInput").value) || 500000) / split;
-      const pipValuePerLot = Math.max(100, Number($("pipValueInput").value) || 1500);
-      const suggestedLot = canEntry ? Math.max(0.01, Math.floor((maxRiskTrade / (slPoints * pipValuePerLot)) * 100) / 100) : 0;
+      const pipVal = Math.max(100, Number($("pipValueInput").value) || 1500);
+      const suggestedLot = canEntry ? Math.max(0.01, Math.floor((maxRiskTrade / (slPoints * pipVal)) * 100) / 100) : 0;
       const lotText = suggestedLot === 0 ? "0.00 (NO-TRADE)" : suggestedLot.toFixed(2);
       $("lotOut").textContent = lotText;
-      $("estLossOut").textContent = suggestedLot === 0 ? "Rp 0" : formatIDR(suggestedLot * slPoints * pipValuePerLot);
+      $("estLossOut").textContent = suggestedLot === 0 ? "Rp 0" : formatIDR(suggestedLot * slPoints * pipVal);
 
       const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
-      $("signalTitle").textContent = `${side} • ${activePattern} (${symbol} ${tf})`;
+      $("signalTitle").textContent = `${side} • ${symbol} ${tf}`;
       $("signalMeta").textContent = `Update ${new Date().toLocaleTimeString("id-ID")} WIB • ${res.source}`;
       $("entryVal").textContent = entry.toFixed(2); $("slVal").textContent = sl.toFixed(2);
       $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
@@ -678,40 +499,27 @@
       else if (canEntry) { decision = "SIAP CEK ENTRY"; pill.textContent = decision; pill.className = "pill ok"; }
       else { decision = "JANGAN ENTRY"; pill.textContent = decision; pill.className = "pill bad"; }
 
-      $("mtfTableBody").innerHTML = ["H4", "H1", "M30", "M15", "M5", "M1"].map((t, idx) => {
-        const shift = (idx - 2) * (symbol === "BTCUSD" ? 95 : 1.4);
-        const dir = idx <= 3 ? (isSell ? "Turun" : "Naik") : (rsi < 35 ? "Oversold" : "Sideways");
-        return `<tr style="border-bottom:1px solid var(--border-soft);"><td style="padding:6px 8px;"><strong>${t}</strong></td><td style="padding:6px 8px;" class="${dir === "Turun" ? "badge-bad" : dir === "Naik" ? "badge-ok" : ""}">${dir}</td><td style="padding:6px 8px;" class="mono">${(last + shift - slDist * 1.4).toFixed(2)} – ${(last + shift + slDist * 1.4).toFixed(2)}</td><td style="padding:6px 8px;" class="muted">${t === tf ? "Aktif" : "Ref"}</td></tr>`;
-      }).join("");
-
       $("guardrailList").innerHTML = [
-        ["Spread maksimal 15% jarak SL", spreadOk],
-        ["Berita besar > 30 menit lagi", newsOk],
+        ["Spread ≤ 15% jarak SL", spreadOk],
+        ["Berita besar > 30 menit", newsOk],
         ["Batas rugi harian Rp 500.000", dailyOk],
-        ["Skor minimum ≥ 75% (65% C diblokir)", score >= 75]
-      ].map(([label, ok]) => `<li><span>${label}</span><span class="${ok ? "badge-ok" : "badge-bad"}">${ok ? "LOLOS" : "GAGAL"}</span></li>`).join("");
+        ["Skor ≥ 75%", score >= 75]
+      ].map(([l, ok]) => `<li><span>${l}</span><span class="${ok ? "badge-ok" : "badge-bad"}">${ok ? "LOLOS" : "GAGAL"}</span></li>`).join("");
 
-      $("statusBanner").textContent = `${res.source} • ${side} ${symbol} ${tf} • Harga widget bisa beda dari MT5 Exness Cent IDR.`;
+      $("statusBanner").textContent = `${res.source} • ${side} ${symbol} ${tf} • Garis SL/TP tidak tergambar di iframe TradingView; cek tab Hasil.`;
       pushHistory({ time: new Date().toLocaleTimeString("id-ID"), symbol, tf, side, decision, canEntry, score, entry: entry.toFixed(2), sl: sl.toFixed(2), tp1: tp1.toFixed(2), lot: lotText });
     } finally {
-      isRunning = false; btn.disabled = false; btn.textContent = prevLabel;
+      isRunning = false; btn.disabled = false; btn.textContent = prev;
     }
   }
 
-  $("toggleAutoBtn").addEventListener("click", () => { autoEnabled = !autoEnabled; $("toggleAutoBtn").textContent = `Auto-Run: ${autoEnabled ? "ON" : "OFF"}`; $("toggleAutoBtn").classList.toggle("primary", autoEnabled); });
-  $("runNowBtn").addEventListener("click", () => runAnalysis(true));
-  $("tfSelect").addEventListener("change", () => runAnalysis(true));
-  $("symbolSelect").addEventListener("change", () => runAnalysis(true));
-  $("intervalSelect").addEventListener("change", () => { remainingSec = Number($("intervalSelect").value); });
+  $("runNowBtn").addEventListener("click", runAnalysis);
+  $("tfSelect").addEventListener("change", runAnalysis);
+  $("symbolSelect").addEventListener("change", runAnalysis);
 
-  setInterval(() => {
-    if (document.hidden || !autoEnabled) { $("countdownPill").textContent = document.hidden ? "Pause (Tab Off)" : "Auto-Run OFF"; return; }
-    remainingSec--;
-    if (remainingSec <= 0) { remainingSec = Number($("intervalSelect").value); runAnalysis(false); }
-    $("countdownPill").textContent = `Next run: ${remainingSec}s`;
-  }, 1000);
-
-  applyModeUI(); updateRiskUI(); renderHistory(); runAnalysis(true);
+  updateRiskUI();
+  renderHistory();
+  runAnalysis();
 })();
 </script>
 </body>
