@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.2 — Full Screen TV</title>
+<title>Analisa Chart v3.4 — Lightweight Charts</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root, [data-theme="dark"] {
     --bg:#0c0e12; --panel:#14171d; --panel-2:#1d2129; --border:#2e3440;
@@ -27,15 +28,14 @@
   }
   button { cursor:pointer; }
   button.active { background:var(--accent); color:#f8fafc; border-color:#6b7280; }
-  .tv-frame {
-    width:100%; height:76dvh; min-height:520px;
+  .chart-box {
+    width:100%; height:70dvh; min-height:460px;
     border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--panel);
   }
-  .tv-frame iframe { width:100%; height:100%; border:0; display:block; }
   .boxes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   @media (max-width:680px) {
     .boxes { grid-template-columns:repeat(2,1fr); }
-    .tv-frame { height:72dvh; min-height:470px; }
+    .chart-box { height:64dvh; min-height:410px; }
   }
   .box { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:9px 11px; }
   .box small { display:block; color:var(--muted); font-size:0.7rem; text-transform:uppercase; }
@@ -49,7 +49,7 @@
     font-size:0.8rem; font-family:ui-monospace,monospace;
   }
   .foot input { width:92px; padding:4px 7px; }
-  .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.75rem; }
+  .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem; }
 </style>
 </head>
 <body>
@@ -70,25 +70,25 @@
       </div>
     </div>
     <div class="group">
-      <button type="button" id="runBtn">Analisa</button>
+      <button type="button" id="modeOrderBtn" class="active">Pending</button>
+      <button type="button" id="linesBtn" class="active">Garis</button>
+      <button type="button" id="runBtn">Update</button>
       <button type="button" id="copyBtn">Salin</button>
       <button type="button" id="themeBtn">☾</button>
     </div>
   </div>
 
-  <div class="tv-frame">
-    <iframe id="tvIframe" allowtransparency="true" scrolling="no"></iframe>
-  </div>
+  <div class="chart-box" id="chartHost"></div>
 
   <div class="boxes">
-    <div class="box"><small>Sinyal</small><strong id="signalVal">-</strong><span class="tag bad" id="gateTag">JANGAN ENTRY</span></div>
-    <div class="box"><small>Entry</small><strong id="entryVal">-</strong></div>
+    <div class="box"><small>Sinyal</small><strong id="signalVal">-</strong><span class="tag bad" id="gateTag">TAHAN</span></div>
+    <div class="box"><small>Harga Order</small><strong id="orderVal">-</strong></div>
     <div class="box"><small>SL</small><strong id="slVal">-</strong></div>
     <div class="box"><small>TP (1 / 2 / 3)</small><strong id="tpVal">-</strong></div>
   </div>
 
   <div class="foot">
-    <div>Lot Cent: <strong id="lotVal">0.00</strong> • Rugi: <strong id="lossVal">Rp 0</strong></div>
+    <div>Lot Cent: <strong id="lotVal">0.00</strong> • Rugi: <strong id="lossVal">Rp 0</strong> • <span class="muted" id="srcLabel">Polling</span></div>
     <div class="group">
       <label class="muted">Spread MT5</label>
       <input type="number" id="spreadInput" value="0.65" step="0.05" />
@@ -100,31 +100,104 @@
 
 <script>
 (() => {
-  const TV_SYM = { XAUUSD: "OANDA:XAUUSD", BTCUSD: "BINANCE:BTCUSDT" };
-  const TV_TF  = { M1: "1", M5: "5", M15: "15", M30: "30", H1: "60", H4: "240" };
+  const TF_SEC = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
   const DAILY_LIMIT = 500000, SPLIT = 2, PIP_VAL = 1500;
 
-  let tf = "M5", lossCount = 0;
-  let lastLevels = { side: "SELL LIMIT", entry: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00" };
+  let tf = "M5", lossCount = 0, isPending = true, showLines = true;
+  let chart = null, series = null, priceLines = [];
+  let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00" };
+
   const $ = (id) => document.getElementById(id);
 
-  function loadIframe() {
-    const sym = TV_SYM[$("symbolSelect").value] || "OANDA:XAUUSD";
-    const theme = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-    const params = new URLSearchParams({
-      symbol: sym,
-      interval: TV_TF[tf] || "5",
-      timezone: "Asia/Jakarta",
-      theme,
-      style: "1",
-      locale: "id",
-      hide_side_toolbar: "1",
-      allow_symbol_change: "0",
-      save_image: "0"
+  function initChart() {
+    const host = $("chartHost");
+    if (typeof LightweightCharts === "undefined") {
+      host.innerHTML = '<div class="muted" style="padding:14px;">Lightweight Charts gagal dimuat dari CDN.</div>';
+      return;
+    }
+    host.innerHTML = "";
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    chart = LightweightCharts.createChart(host, {
+      width: host.clientWidth,
+      height: host.clientHeight,
+      layout: {
+        background: { color: isLight ? "#f8fafc" : "#14171d" },
+        textColor: isLight ? "#0f172a" : "#9aa1ad"
+      },
+      grid: {
+        vertLines: { color: isLight ? "#e2e8f0" : "#1f242e" },
+        horzLines: { color: isLight ? "#e2e8f0" : "#1f242e" }
+      },
+      rightPriceScale: { borderColor: isLight ? "#cbd5e1" : "#2e3440" },
+      timeScale: { borderColor: isLight ? "#cbd5e1" : "#2e3440", timeVisible: true, rightOffset: 10 }
     });
-    const nextSrc = "https://www.tradingview-widget.com/embed-widget/advanced-chart/?" + params.toString();
-    if ($("tvIframe").src !== nextSrc) $("tvIframe").src = nextSrc;
+    series = chart.addCandlestickSeries({
+      upColor: "#22c55e", downColor: "#ef4444",
+      borderUpColor: "#22c55e", borderDownColor: "#ef4444",
+      wickUpColor: "#22c55e", wickDownColor: "#ef4444"
+    });
+  }
+
+  function clearPriceLines() {
+    if (!series) return;
+    priceLines.forEach((pl) => { try { series.removePriceLine(pl); } catch (_) {} });
+    priceLines = [];
+  }
+
+  function drawPriceLines() {
+    clearPriceLines();
+    if (!series || !showLines || !state.order) return;
+    const defs = [
+      { price: state.sl, color: "#ef4444", title: "SL", style: LightweightCharts.LineStyle.Dashed },
+      { price: state.order, color: "#3b82f6", title: isPending ? "PEND" : "NOW", style: LightweightCharts.LineStyle.Solid },
+      { price: state.tp1, color: "#22c55e", title: "TP1", style: LightweightCharts.LineStyle.Dashed },
+      { price: state.tp2, color: "#16a34a", title: "TP2", style: LightweightCharts.LineStyle.Dotted },
+      { price: state.tp3, color: "#15803d", title: "TP3", style: LightweightCharts.LineStyle.Dotted }
+    ];
+    priceLines = defs.map((d) => series.createPriceLine({
+      price: d.price, color: d.color, lineWidth: 2, lineStyle: d.style, axisLabelVisible: true, title: d.title
+    }));
+  }
+
+  function buildFallback(symbol, interval) {
+    const step = TF_SEC[interval] || 300;
+    const now = Math.floor(Date.now() / 1000);
+    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
+    const amp = symbol === "BTCUSD" ? 180 : 3.2;
+    let p = base;
+    return Array.from({ length: 120 }, (_, i) => {
+      const time = now - (119 - i) * step;
+      const open = p;
+      const close = Math.max(1, open + Math.sin(i / 5) * amp * 0.25 + (Math.random() - 0.52) * amp * 0.65);
+      const wick = Math.abs(Math.random()) * amp * 0.35 + 0.35;
+      p = close;
+      return { time, open, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick, close };
+    });
+  }
+
+  async function fetchBars(symbol, interval) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 4500);
+    try {
+      const r = await fetch(`${PROXY}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(interval)}`, { signal: ac.signal });
+      if (r.ok) {
+        const j = await r.json();
+        const vals = (j?.timeframes?.[interval] || Object.values(j?.timeframes || {})[0])?.values;
+        if (Array.isArray(vals) && vals.length > 20) {
+          const step = TF_SEC[interval] || 300;
+          const now = Math.floor(Date.now() / 1000);
+          const rows = vals.slice(-120).map((v, idx) => {
+            const parsed = Date.parse(v.datetime || "");
+            const time = Number.isFinite(parsed) ? Math.floor(parsed / 1000) : now - (119 - idx) * step;
+            const close = Number(v.close), open = Number(v.open ?? close);
+            return { time, open, high: Number(v.high ?? Math.max(open, close)), low: Number(v.low ?? Math.min(open, close)), close };
+          }).filter((x) => Number.isFinite(x.close)).sort((a, b) => a.time - b.time);
+          if (rows.length > 20) return { rows, source: "Proxy Polling" };
+        }
+      }
+    } catch (_) {} finally { clearTimeout(timer); }
+    return { rows: buildFallback(symbol, interval), source: "Fallback Lokal" };
   }
 
   function calcEMA(arr, p) {
@@ -134,53 +207,40 @@
     return prev;
   }
 
-  async function fetchCloses(symbol, interval) {
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 4500);
-    try {
-      const r = await fetch(`${PROXY}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(interval)}`, { signal: ac.signal });
-      if (r.ok) {
-        const j = await r.json();
-        const vals = (j?.timeframes?.[interval] || Object.values(j?.timeframes || {})[0])?.values;
-        if (Array.isArray(vals) && vals.length > 20) {
-          const closes = vals.map((v) => Number(v.close)).filter(Number.isFinite);
-          if (closes.length > 20) return closes.slice(-100);
-        }
-      }
-    } catch (_) {} finally { clearTimeout(timer); }
-    const base = symbol === "BTCUSD" ? 96400 : 3524.5;
-    let p = base;
-    return Array.from({ length: 80 }, (_, i) => (p = Math.max(1, p + Math.sin(i / 4) * (symbol === "BTCUSD" ? 45 : 0.8) + (Math.random() - 0.52) * (symbol === "BTCUSD" ? 110 : 2.1))));
-  }
-
   async function analyze() {
-    loadIframe();
+    if (!chart || !series) initChart();
     const symbol = $("symbolSelect").value;
-    const closes = await fetchCloses(symbol, tf);
+    const { rows, source } = await fetchBars(symbol, tf);
+    $("srcLabel").textContent = source;
+
+    series.setData(rows);
+    chart.timeScale().fitContent();
+
+    const closes = rows.map((r) => r.close);
     const last = closes.at(-1);
     const isSell = calcEMA(closes, 20) <= calcEMA(closes, 50);
     const slDist = symbol === "BTCUSD" ? 420 : 3.2;
-    const off = symbol === "BTCUSD" ? 110 : 1.1;
+    const off = isPending ? (symbol === "BTCUSD" ? 110 : 1.1) : 0;
 
-    const entry = Number((isSell ? last + off : last - off).toFixed(2));
-    const sl = Number((isSell ? entry + slDist : entry - slDist).toFixed(2));
-    const tp1 = Number((isSell ? entry - slDist * 1.8 : entry + slDist * 1.8).toFixed(2));
-    const tp2 = Number((isSell ? entry - slDist * 3.4 : entry + slDist * 3.4).toFixed(2));
-    const tp3 = Number((isSell ? entry - slDist * 5.0 : entry + slDist * 5.0).toFixed(2));
+    const order = Number((isSell ? last + off : last - off).toFixed(2));
+    const sl = Number((isSell ? order + slDist : order - slDist).toFixed(2));
+    const tp1 = Number((isSell ? order - slDist * 1.8 : order + slDist * 1.8).toFixed(2));
+    const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
+    const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
 
     const spread = Math.max(0.05, Number($("spreadInput").value) || 0.65);
-    const canEntry = (spread <= slDist * 0.15) && (lossCount < SPLIT);
+    const canOrder = (spread <= slDist * 0.15) && (lossCount < SPLIT);
 
-    const slPts = Math.max(0.1, Math.abs(sl - entry));
-    const lotNum = canEntry ? Math.max(0.01, Math.floor(((DAILY_LIMIT / SPLIT) / (slPts * PIP_VAL)) * 100) / 100) : 0;
+    const slPts = Math.max(0.1, Math.abs(sl - order));
+    const lotNum = canOrder ? Math.max(0.01, Math.floor(((DAILY_LIMIT / SPLIT) / (slPts * PIP_VAL)) * 100) / 100) : 0;
     const lotStr = lotNum === 0 ? "0.00" : lotNum.toFixed(2);
     const estLoss = Math.round(lotNum * slPts * PIP_VAL);
 
-    const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
-    lastLevels = { side, entry, sl, tp1, tp2, tp3, lot: lotStr };
+    const side = isPending ? (isSell ? "SELL LIMIT" : "BUY LIMIT") : (isSell ? "SELL NOW" : "BUY NOW");
+    state = { side, order, sl, tp1, tp2, tp3, lot: lotStr };
 
     $("signalVal").textContent = side;
-    $("entryVal").textContent = entry.toFixed(2);
+    $("orderVal").textContent = order.toFixed(2);
     $("slVal").textContent = sl.toFixed(2);
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("lotVal").textContent = lotStr;
@@ -188,40 +248,56 @@
 
     const tag = $("gateTag");
     if (lossCount >= SPLIT) { tag.textContent = "STOP HARIAN"; tag.className = "tag bad"; }
-    else if (canEntry) { tag.textContent = "SIAP CEK"; tag.className = "tag ok"; }
-    else { tag.textContent = "JANGAN ENTRY"; tag.className = "tag bad"; }
+    else if (canOrder) { tag.textContent = isPending ? "SIAP PENDING" : "SIAP NOW"; tag.className = "tag ok"; }
+    else { tag.textContent = "TAHAN"; tag.className = "tag bad"; }
+
+    drawPriceLines();
   }
 
-  document.querySelectorAll("#tfGroup button").forEach((b) => {
-    b.addEventListener("click", () => {
-      tf = b.dataset.tf;
-      document.querySelectorAll("#tfGroup button").forEach((x) => x.classList.toggle("active", x === b));
-      analyze();
-    });
+  document.querySelectorAll("#tfGroup button").forEach((b) => b.addEventListener("click", () => {
+    tf = b.dataset.tf;
+    document.querySelectorAll("#tfGroup button").forEach((x) => x.classList.toggle("active", x === b));
+    analyze();
+  }));
+  $("modeOrderBtn").addEventListener("click", () => {
+    isPending = !isPending;
+    $("modeOrderBtn").textContent = isPending ? "Pending" : "Now";
+    analyze();
   });
-
+  $("linesBtn").addEventListener("click", () => {
+    showLines = !showLines;
+    $("linesBtn").classList.toggle("active", showLines);
+    drawPriceLines();
+  });
   $("symbolSelect").addEventListener("change", analyze);
   $("runBtn").addEventListener("click", analyze);
   $("spreadInput").addEventListener("change", analyze);
   $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; analyze(); });
   $("resetBtn").addEventListener("click", () => { lossCount = 0; analyze(); });
-
   $("themeBtn").addEventListener("click", () => {
     const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", next);
     $("themeBtn").textContent = next === "light" ? "☀" : "☾";
-    loadIframe();
+    initChart();
+    analyze();
   });
-
   $("copyBtn").addEventListener("click", async () => {
-    const { side, entry, sl, tp1, tp2, tp3, lot } = lastLevels;
+    const { side, order, sl, tp1, tp2, tp3, lot } = state;
     try {
-      await navigator.clipboard.writeText(`${side} | Entry ${entry} | SL ${sl} | TP ${tp1}/${tp2}/${tp3} | Lot ${lot}`);
+      await navigator.clipboard.writeText(`${side} | Harga ${order} | SL ${sl} | TP ${tp1}/${tp2}/${tp3} | Lot ${lot}`);
       $("copyBtn").textContent = "OK";
       setTimeout(() => { $("copyBtn").textContent = "Salin"; }, 1200);
     } catch (_) {}
   });
 
+  window.addEventListener("resize", () => {
+    if (!chart) return;
+    const host = $("chartHost");
+    chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+  });
+
+  setInterval(() => { if (!document.hidden) analyze(); }, 30000);
+  initChart();
   analyze();
 })();
 </script>
