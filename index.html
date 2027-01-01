@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.35 — Cent IDR Guardrail & Scaling Lot</title>
+<meta name="theme-color" content="#0c0e12" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<link id="pwaManifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Analisa%20Chart%20Cent%20IDR%22%2C%22short_name%22%3A%22Chart%20Cent%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230c0e12%22%2C%22theme_color%22%3A%22%230c0e12%22%7D" />
+<title>Analisa Chart v3.36 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -99,6 +102,15 @@
 <body>
 <div class="wrap">
   <div class="bar">
+    <div class="group" style="width:100%; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:5px; margin-bottom:2px;">
+      <div class="group" style="gap:6px;">
+        <span style="font-size:0.82rem; font-weight:800; letter-spacing:0.02em;">CentGuard</span>
+        <span id="statusPill" class="tag info" style="margin:0;">SS-Only • 10% Eq</span>
+      </div>
+      <div class="group" style="gap:4px;">
+        <button type="button" id="installBtn" style="display:none; padding:4px 8px; font-size:0.74rem;">Instal</button>
+      </div>
+    </div>
     <div class="group">
       <input type="hidden" id="symbolSelect" value="XAUUSD" />
       <div class="group" id="pairGroup">
@@ -215,7 +227,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 50000; // 10% dari 500.000 IDR = 50.000 IDR = 5.000.000 cent IDR
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v335_state";
+  const STORE_KEY = "lwc_v336_state";
 
   function todayKey() {
     const d = new Date();
@@ -1103,9 +1115,39 @@
     $("riskDrawerBtn").classList.toggle("active", open);
   });
 
+  let deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    const btn = $("installBtn");
+    if (btn) btn.style.display = "inline-block";
+  });
+  const installBtn = $("installBtn");
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      try { await deferredInstall.userChoice; } catch (_) {}
+      deferredInstall = null;
+      installBtn.style.display = "none";
+    });
+  }
+  function syncStatusPill() {
+    const pill = $("statusPill");
+    if (!pill) return;
+    const eq = Math.max(1000, Number($("equityCentInput").value) || 50000000);
+    const riskK = Math.round((eq * 0.10) / 1000);
+    pill.textContent = `${ssOnlyMode ? "SS-Only" : "Manual"} • Risk ${riskK.toLocaleString("id-ID")}k c`;
+    pill.className = "tag " + (ssOnlyMode ? "ok" : "warn");
+    pill.style.margin = "0";
+  }
+  $("ssOnlyBtn").addEventListener("click", syncStatusPill);
+  $("equityCentInput").addEventListener("change", syncStatusPill);
+
   initChart();
   analyze(true);
   applyViewMode();
+  syncStatusPill();
 })();
 </script>
 </body>
