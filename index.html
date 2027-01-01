@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.15 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.16 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -154,7 +154,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v315_state";
+  const STORE_KEY = "lwc_v316_state";
 
   function todayKey() {
     const d = new Date();
@@ -570,6 +570,7 @@
     $("ssStatus").textContent = "Bid, Ask & Spread tersinkron (tetap cek quote berjalan).";
     analyze(false);
     if (autoAnchor) runAnchorMt5(true);
+    $("ssPanel").classList.remove("show");
   });
   $("ssClearBtn").addEventListener("click", () => {
     $("ssThumb").removeAttribute("src");
