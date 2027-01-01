@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.34 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.35 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -17,7 +17,7 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
-  .wrap { max-width:1080px; margin:0 auto; padding:8px; display:grid; gap:8px; }
+  .wrap { max-width:1080px; height:100%; margin:0 auto; padding:8px; display:grid; gap:8px; overflow-y:auto; align-content:start; }
   .bar {
     display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;
     background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:7px 9px;
@@ -146,8 +146,7 @@
 
   <div class="view-tabs">
     <div class="group" id="viewGroup">
-      <button type="button" data-view="split" class="active">Split</button>
-      <button type="button" data-view="chart">Chart</button>
+      <button type="button" data-view="chart" class="active">Chart</button>
       <button type="button" data-view="order">Order</button>
     </div>
     <button type="button" id="riskDrawerBtn">Risiko</button>
@@ -216,7 +215,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 50000; // 10% dari 500.000 IDR = 50.000 IDR = 5.000.000 cent IDR
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v334_state";
+  const STORE_KEY = "lwc_v335_state";
 
   function todayKey() {
     const d = new Date();
@@ -1075,16 +1074,23 @@
     ro.observe($("chartHost"));
   }
 
-  let viewMode = "split";
+  let viewMode = "chart";
   function applyViewMode() {
     const host = $("chartHost");
     const boxes = document.querySelector(".boxes");
-    host.classList.toggle("hidden-view", viewMode === "order");
-    if (boxes) boxes.style.display = viewMode === "chart" ? "none" : "grid";
+    const foot = document.querySelector(".foot");
+    const isChart = viewMode === "chart";
+    host.classList.toggle("hidden-view", isChart);
+    if (boxes) boxes.style.display = isChart ? "none" : "grid";
+    if (foot) foot.style.display = isChart ? "none" : "grid";
+    document.documentElement.style.overflowY = "hidden";
+    document.body.style.overflowY = "hidden";
+    document.body.style.height = "100dvh";
+    window.scrollTo(0, 0);
     document.querySelectorAll("#viewGroup button").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === viewMode);
     });
-    if (viewMode !== "order") requestAnimationFrame(syncChartSize);
+    if (!isChart) requestAnimationFrame(syncChartSize);
   }
   document.querySelectorAll("#viewGroup button").forEach((b) => {
     b.addEventListener("click", () => {
