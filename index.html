@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.23 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.24 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -120,14 +120,19 @@
     <div class="group">
       <img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />
       <div>
-        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (OCR — Cek Ulang Sebelum Order)</div>
+        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (Crop Quotes + OCR — Cek Ulang Sebelum Order)</div>
         <div class="muted" id="ssStatus">Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.</div>
       </div>
     </div>
     <div class="ss-fields">
+      <select id="ssCropSelect" title="Area crop fokus OCR">
+        <option value="quotes_top">Crop: Quotes Atas</option>
+        <option value="full">Crop: Full SS</option>
+      </select>
       <input type="number" id="ssBidInput" placeholder="Bid" step="0.01" />
       <input type="number" id="ssAskInput" placeholder="Ask" step="0.01" />
       <input type="number" id="ssSpreadInput" placeholder="Spread" step="0.01" />
+      <button type="button" id="ssReocrBtn">Baca Ulang</button>
       <button type="button" id="ssApplyBtn">Terapkan</button>
       <button type="button" id="ssCloseBtn">Tutup</button>
       <button type="button" id="ssClearBtn">Hapus</button>
@@ -193,7 +198,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v323_state";
+  const STORE_KEY = "lwc_v324_state";
 
   function todayKey() {
     const d = new Date();
@@ -614,7 +619,9 @@
     }
     $("ssStatus").textContent = "Membaca screenshot MT5 (OCR)...";
     try {
-      const res = await Tesseract.recognize(file, "eng");
+      const mode = $("ssCropSelect")?.value || "quotes_top";
+      const targetImg = await cropImageForOcr(file, mode);
+      const res = await Tesseract.recognize(targetImg, "eng");
       const parsed = parseOcrPrices(res?.data?.text || "", symbol);
       if (parsed) {
         $("ssBidInput").value = parsed.bid.toFixed(2);
@@ -664,13 +671,59 @@
     $("ssPanel").classList.add("show");
     $("ssFile").click();
   });
+  let lastSsFile = null;
+  function cropImageForOcr(file, mode) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (mode === "quotes_top" && h > 400) {
+            // Focus on the first Quotes row (e.g. BTCUSDc) & avoid huge bottom USDIDCc rows
+            const sy = Math.round(h * 0.44);
+            const sh = Math.round(h * 0.24);
+            canvas.width = w;
+            canvas.height = sh;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, sy, w, sh, 0, 0, w, sh);
+          } else {
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+          }
+          canvas.toBlob((blob) => {
+            URL.revokeObjectURL(url);
+            resolve(blob || file);
+          }, "image/png");
+        } catch (_) {
+          URL.revokeObjectURL(url);
+          resolve(file);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  }
+
   $("ssFile").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    lastSsFile = file;
     $("ssThumb").src = URL.createObjectURL(file);
     $("ssPanel").classList.add("show");
     ssConfirmed = false;
     await runOcr(file);
+  });
+  $("ssReocrBtn").addEventListener("click", async () => {
+    if (!lastSsFile) return;
+    await runOcr(lastSsFile);
   });
   function syncSpreadFromBidAsk() {
     const bid = Number($("ssBidInput").value);
@@ -690,6 +743,10 @@
     if (Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask >= bid) {
       spread = Number((ask - bid).toFixed(2));
       $("ssSpreadInput").value = spread.toFixed(2);
+    }
+    const symNow = $("symbolSelect").value;
+    if (symNow === "BTCUSD" && Number.isFinite(spread) && spread > 0 && spread <= 0.05) {
+      $("ssStatus").textContent = "Peringatan: Spread 0.01/0.05 tidak wajar untuk BTCUSDc (cek 6.40 / 640 pts).";
     }
     if (Number.isFinite(spread) && spread > 0) {
       $("spreadInput").value = spread.toFixed(2);
