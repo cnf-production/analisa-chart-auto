@@ -40,4 +40,485 @@
   }
   .box { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:9px 11px; }
   .box small { display:block; color:var(--muted); font-size:0.7rem; text-transform:uppercase; }
-  .box strong { display:block; margin-top:2px; font-size:1rem; font-family:ui-monospace,monospace; font-variant-numeric:
+  .box strong { display:block; margin-top:2px; font-size:1rem; font-family:ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; margin-top:4px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:700; }
+  .tag.bad { color:#fca5a5; background:rgba(239,68,68,.16); }
+  .tag.ok { color:#86efac; background:rgba(34,197,94,.16); }
+  .tag.warn { color:#fcd34d; background:rgba(245,158,11,.16); }
+  .tag.info { color:#7dd3fc; background:rgba(56,189,248,.16); }
+  .foot {
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:7px 11px;
+    font-size:0.8rem; font-family:ui-monospace,monospace;
+  }
+  .foot input { width:98px; padding:4px 7px; }
+  .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem; }
+  .ss-panel {
+    display:none; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:8px 10px;
+  }
+  .ss-panel.show { display:flex; }
+  .ss-thumb {
+    width:84px; height:54px; object-fit:cover; border-radius:6px; border:1px solid var(--border); background:var(--panel-2);
+  }
+  .ss-fields { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ss-fields input { width:105px; padding:5px 7px; font-size:0.78rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="group">
+      <select id="symbolSelect">
+        <option value="XAUUSD">XAUUSD</option>
+        <option value="BTCUSD">BTCUSD</option>
+      </select>
+      <div class="group" id="tfGroup">
+        <button type="button" data-tf="M5" class="active">M5</button>
+        <button type="button" data-tf="M15">M15</button>
+        <button type="button" data-tf="M30">M30</button>
+        <button type="button" data-tf="H1">H1</button>
+      </div>
+    </div>
+    <div class="group">
+      <button type="button" id="ssBtn">Import SS</button>
+      <input type="file" id="ssFile" accept="image/*" style="display:none;" />
+      <button type="button" id="linesBtn" class="active">Garis</button>
+      <button type="button" id="resetLinesBtn">Reset Garis</button>
+      <button type="button" id="runBtn">Update</button>
+      <button type="button" id="copyBtn">Salin</button>
+      <button type="button" id="themeBtn">☾</button>
+    </div>
+  </div>
+
+  <div class="ss-panel" id="ssPanel">
+    <div class="group">
+      <img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />
+      <div>
+        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (OCR — Cek Ulang Sebelum Order)</div>
+        <div class="muted" id="ssStatus">Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.</div>
+      </div>
+    </div>
+    <div class="ss-fields">
+      <input type="number" id="ssBidInput" placeholder="Bid" step="0.01" />
+      <input type="number" id="ssAskInput" placeholder="Ask" step="0.01" />
+      <input type="number" id="ssSpreadInput" placeholder="Spread" step="0.01" />
+      <button type="button" id="ssApplyBtn">Terapkan</button>
+      <button type="button" id="ssClearBtn">Hapus</button>
+    </div>
+  </div>
+
+  <div class="chart-box" id="chartHost"></div>
+
+  <div class="boxes">
+    <div class="box"><small>Sinyal (Pending)</small><strong id="signalVal">-</strong><span class="tag bad" id="gateTag">TAHAN</span></div>
+    <div class="box"><small>Harga Order</small><strong id="orderVal">-</strong></div>
+    <div class="box"><small>SL</small><strong id="slVal">-</strong></div>
+    <div class="box"><small>TP (1 / 2 / 3)</small><strong id="tpVal">-</strong></div>
+  </div>
+
+  <div class="foot">
+    <div>
+      Lot Cent: <strong id="lotVal">0.00</strong> <span class="tag info" id="tierTag">STOP 0.00x</span> •
+      Rugi: <strong id="lossVal">Rp 0</strong> •
+      <span class="muted" id="metaLabel">Menunggu...</span>
+    </div>
+    <div class="group">
+      <label class="muted">MT5 Ref</label>
+      <input type="number" id="mt5RefInput" placeholder="Bid/Ask" step="0.01" />
+      <label class="muted">Spread</label>
+      <input type="number" id="spreadInput" value="0.20" step="0.05" />
+      <label class="muted">MaxLot</label>
+      <input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" />
+      <label class="muted">Cent/Pt</label>
+      <input type="number" id="centPerPtInput" value="1853045" step="1000" min="1" />
+      <button type="button" id="lossBtn">+Loss</button>
+      <button type="button" id="resetLossBtn">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
+  const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
+  const CENT_PER_IDR = 100;
+  const DAILY_LIMIT_IDR = 500000;
+  const SPLIT = 2;
+  const STORE_KEY = "lwc_v310_state";
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function loadSaved() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+      const lossCount = s.day === todayKey() ? Number(s.lossCount || 0) : 0;
+      return {
+        lossCount: Math.max(0, Math.min(SPLIT, lossCount)),
+        spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
+        maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 0.50,
+        centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 1853045,
+        theme: s.theme === "light" ? "light" : "dark"
+      };
+    } catch (_) {
+      return { lossCount: 0, spread: 0.20, maxLot: 0.50, centPerPt: 1853045, theme: "dark" };
+    }
+  }
+
+  const saved = loadSaved();
+  document.documentElement.setAttribute("data-theme", saved.theme);
+
+  let tf = "M5", lossCount = saved.lossCount, showLines = true, ssConfirmed = false;
+  let chart = null, series = null, priceLines = [], lastRows = [], lastSource = "Fallback";
+  let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00", tier: "STOP 0.00x" };
+
+  const $ = (id) => document.getElementById(id);
+  $("spreadInput").value = saved.spread;
+  $("maxLotInput").value = saved.maxLot;
+  $("centPerPtInput").value = saved.centPerPt;
+  $("themeBtn").textContent = saved.theme === "light" ? "☀" : "☾";
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        day: todayKey(),
+        lossCount,
+        spread: Number($("spreadInput").value) || 0.20,
+        maxLot: Math.max(0.01, Number($("maxLotInput").value) || 0.50),
+        centPerPt: Math.max(1, Number($("centPerPtInput").value) || 1853045),
+        theme: document.documentElement.getAttribute("data-theme")
+      }));
+    } catch (_) {}
+  }
+
+  function initChart() {
+    const host = $("chartHost");
+    if (typeof LightweightCharts === "undefined") {
+      host.innerHTML = '<div class="muted" style="padding:14px;">Lightweight Charts gagal dimuat dari CDN.</div>';
+      return;
+    }
+    host.innerHTML = "";
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    chart = LightweightCharts.createChart(host, {
+      width: host.clientWidth,
+      height: host.clientHeight,
+      layout: {
+        background: { color: isLight ? "#f8fafc" : "#14171d" },
+        textColor: isLight ? "#0f172a" : "#9aa1ad"
+      },
+      grid: {
+        vertLines: { color: isLight ? "#e2e8f0" : "#1f242e" },
+        horzLines: { color: isLight ? "#e2e8f0" : "#1f242e" }
+      },
+      rightPriceScale: { borderColor: isLight ? "#cbd5e1" : "#2e3440" },
+      timeScale: { borderColor: isLight ? "#cbd5e1" : "#2e3440", timeVisible: true, rightOffset: 10 }
+    });
+    series = chart.addCandlestickSeries({
+      upColor: "#22c55e", downColor: "#ef4444",
+      borderUpColor: "#22c55e", borderDownColor: "#ef4444",
+      wickUpColor: "#22c55e", wickDownColor: "#ef4444"
+    });
+  }
+
+  function clearPriceLines() {
+    if (!series) return;
+    priceLines.forEach((pl) => { try { series.removePriceLine(pl); } catch (_) {} });
+    priceLines = [];
+  }
+
+  function drawPriceLines() {
+    clearPriceLines();
+    if (!series || !showLines || !state.order) return;
+    const defs = [
+      { price: state.sl, color: "#ef4444", title: "SL", style: LightweightCharts.LineStyle.Dashed },
+      { price: state.order, color: "#3b82f6", title: "PEND", style: LightweightCharts.LineStyle.Solid },
+      { price: state.tp1, color: "#22c55e", title: "TP1", style: LightweightCharts.LineStyle.Dashed },
+      { price: state.tp2, color: "#16a34a", title: "TP2", style: LightweightCharts.LineStyle.Dotted },
+      { price: state.tp3, color: "#15803d", title: "TP3", style: LightweightCharts.LineStyle.Dotted }
+    ];
+    priceLines = defs.map((d) => series.createPriceLine({
+      price: d.price, color: d.color, lineWidth: 2, lineStyle: d.style, axisLabelVisible: true, title: d.title
+    }));
+  }
+
+  function buildFallback(symbol, interval) {
+    const step = TF_SEC[interval] || 300;
+    const now = Math.floor(Date.now() / 1000);
+    const base = symbol === "BTCUSD" ? 96400 : 3551.2;
+    const amp = symbol === "BTCUSD" ? 180 : 3.2;
+    let p = base;
+    return Array.from({ length: 120 }, (_, i) => {
+      const time = now - (119 - i) * step;
+      const open = p;
+      const close = Math.max(1, open + Math.sin(i / 5) * amp * 0.25 + (Math.random() - 0.52) * amp * 0.65);
+      const wick = Math.abs(Math.random()) * amp * 0.35 + 0.35;
+      p = close;
+      return { time, open, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick, close };
+    });
+  }
+
+  async function fetchBars(symbol, interval) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 4500);
+    try {
+      const r = await fetch(`${PROXY}?symbol=${encodeURIComponent(symbol)}&tfs=${encodeURIComponent(interval)}`, { signal: ac.signal });
+      if (r.ok) {
+        const j = await r.json();
+        const vals = (j?.timeframes?.[interval] || Object.values(j?.timeframes || {})[0])?.values;
+        if (Array.isArray(vals) && vals.length > 20) {
+          const step = TF_SEC[interval] || 300;
+          const now = Math.floor(Date.now() / 1000);
+          const rows = vals.slice(-120).map((v, idx) => {
+            const parsed = Date.parse(v.datetime || "");
+            const time = Number.isFinite(parsed) ? Math.floor(parsed / 1000) : now - (119 - idx) * step;
+            const close = Number(v.close), open = Number(v.open ?? close);
+            return { time, open, high: Number(v.high ?? Math.max(open, close)), low: Number(v.low ?? Math.min(open, close)), close };
+          }).filter((x) => Number.isFinite(x.close)).sort((a, b) => a.time - b.time);
+          if (rows.length > 20) return { rows, source: "Proxy", isFallback: false };
+        }
+      }
+    } catch (_) {} finally { clearTimeout(timer); }
+    return { rows: buildFallback(symbol, interval), source: "Fallback (Terkunci)", isFallback: true };
+  }
+
+  function calcEMAArray(arr, p) {
+    const k = 2 / (p + 1), out = [arr[0]];
+    for (let i = 1; i < arr.length; i++) out.push(arr[i] * k + out[i - 1] * (1 - k));
+    return out;
+  }
+
+  function calcStrength(closes, ema20, ema50, slDist, spread, isFallback) {
+    if (isFallback || lossCount >= SPLIT) return { tier: "STOP", mult: 0 };
+    const spreadRatio = spread / Math.max(0.1, slDist);
+    if (spreadRatio > 0.15) return { tier: "STOP", mult: 0 };
+
+    const last = closes.at(-1);
+    const prev = closes.at(-2) ?? last;
+    const gapRatio = Math.abs(ema20 - ema50) / Math.max(0.1, last);
+    const momentumOk = (ema20 <= ema50 && last <= prev) || (ema20 > ema50 && last >= prev);
+
+    if (gapRatio >= 0.0012 && momentumOk && spreadRatio <= 0.08) {
+      return { tier: "KUAT", mult: 1.25 };
+    }
+    if (gapRatio < 0.0004 || !momentumOk) {
+      return { tier: "RAGU", mult: 0.5 };
+    }
+    return { tier: "NORMAL", mult: 1.0 };
+  }
+
+  function computeLevelsAndGuardrail(rows, isFallback) {
+    const symbol = $("symbolSelect").value;
+    const closes = rows.map((r) => r.close);
+    const refInput = Number($("mt5RefInput").value);
+    const last = (Number.isFinite(refInput) && refInput > 0) ? refInput : closes.at(-1);
+
+    const ema20 = calcEMAArray(closes, 20).at(-1);
+    const ema50 = calcEMAArray(closes, 50).at(-1);
+    const isSell = ema20 <= ema50;
+    const slDist = symbol === "BTCUSD" ? 420 : 3.2;
+    const off = symbol === "BTCUSD" ? 110 : 1.1;
+
+    const order = Number((isSell ? last + off : last - off).toFixed(2));
+    const sl = Number((isSell ? order + slDist : order - slDist).toFixed(2));
+    const tp1 = Number((isSell ? order - slDist * 1.8 : order + slDist * 1.8).toFixed(2));
+    const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
+    const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
+
+    const spread = Math.max(0.01, Number($("spreadInput").value) || 0.20);
+    const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
+    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 1853045);
+
+    const spreadOk = spread <= slDist * 0.15;
+    const dailyOk = lossCount < SPLIT;
+    const strength = calcStrength(closes, ema20, ema50, slDist, spread, isFallback);
+    const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
+
+    const slPts = Math.max(0.1, Math.abs(sl - order));
+    const maxTradeRiskCent = (DAILY_LIMIT_IDR * CENT_PER_IDR) / SPLIT;
+    const baseLot = maxTradeRiskCent / (slPts * centPerPt);
+    const rawLot = canOrder ? baseLot * strength.mult : 0;
+    const cappedLot = Math.min(rawLot, baseLot * 1.25, maxLot);
+    const lotNum = canOrder ? Math.max(0.01, Math.floor(cappedLot * 100) / 100) : 0;
+    const lotStr = lotNum === 0 ? "0.00" : lotNum.toFixed(2);
+    const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
+
+    const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
+    const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
+    state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, tier: tierLabel };
+
+    $("signalVal").textContent = side;
+    $("orderVal").textContent = order.toFixed(2);
+    $("slVal").textContent = sl.toFixed(2);
+    $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
+    $("lotVal").textContent = lotStr;
+    $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
+
+    const tierTag = $("tierTag");
+    tierTag.textContent = tierLabel;
+    tierTag.className = "tag " + (!canOrder ? "bad" : strength.tier === "KUAT" ? "ok" : strength.tier === "RAGU" ? "warn" : "info");
+
+    const tag = $("gateTag");
+    if (!dailyOk) { tag.textContent = "STOP HARIAN"; tag.className = "tag bad"; }
+    else if (isFallback) { tag.textContent = "TAHAN (FALLBACK)"; tag.className = "tag warn"; }
+    else if (canOrder) { tag.textContent = ssConfirmed ? "SIAP (SS OK)" : "SIAP PENDING"; tag.className = "tag ok"; }
+    else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
+
+    const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    const refTag = (Number.isFinite(refInput) && refInput > 0) ? " • MT5 Ref" : "";
+    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${refTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
+
+    drawPriceLines();
+  }
+
+  function parseOcrPrices(text, symbol) {
+    const cleaned = (text || "").replace(/[,](?=\d{3}\b)/g, "").replace(/,/g, ".");
+    const matches = cleaned.match(/\d{3,6}(?:\.\d{1,3})?/g) || [];
+    const nums = matches.map(Number).filter((n) => Number.isFinite(n));
+    const inRange = nums.filter((n) => symbol === "BTCUSD" ? (n > 10000 && n < 250000) : (n > 1000 && n < 10000));
+    if (inRange.length >= 2) {
+      const sorted = [...new Set(inRange.map((n) => Number(n.toFixed(2))))].sort((a, b) => a - b);
+      const bid = sorted[0];
+      const ask = sorted.find((n) => n >= bid && (n - bid) <= (symbol === "BTCUSD" ? 250 : 5)) ?? bid;
+      return { bid, ask, spread: Number(Math.max(0.01, ask - bid).toFixed(2)) };
+    }
+    return null;
+  }
+
+  async function runOcr(file) {
+    const symbol = $("symbolSelect").value;
+    if (typeof Tesseract === "undefined") {
+      $("ssStatus").textContent = "OCR offline/gagal dimuat. Isi Bid/Ask & Spread lalu klik Terapkan.";
+      return;
+    }
+    $("ssStatus").textContent = "Membaca screenshot MT5 (OCR)...";
+    try {
+      const res = await Tesseract.recognize(file, "eng");
+      const parsed = parseOcrPrices(res?.data?.text || "", symbol);
+      if (parsed) {
+        $("ssBidInput").value = parsed.bid.toFixed(2);
+        $("ssAskInput").value = parsed.ask.toFixed(2);
+        $("ssSpreadInput").value = parsed.spread.toFixed(2);
+        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}). Klik Terapkan.`;
+      } else {
+        $("ssStatus").textContent = "Angka tidak terdeteksi jelas. Koreksi Bid/Ask & Spread lalu klik Terapkan.";
+      }
+    } catch (_) {
+      $("ssStatus").textContent = "OCR gagal diproses. Isi Bid/Ask & Spread lalu klik Terapkan.";
+    }
+  }
+
+  async function analyze(forceFetch = true) {
+    if (!chart || !series) initChart();
+    const symbol = $("symbolSelect").value;
+    let isFallback = lastSource.includes("Fallback");
+    if (forceFetch || !lastRows.length) {
+      const res = await fetchBars(symbol, tf);
+      lastRows = res.rows;
+      lastSource = res.source;
+      isFallback = res.isFallback;
+      series.setData(lastRows);
+      chart.timeScale().fitContent();
+    }
+    computeLevelsAndGuardrail(lastRows, isFallback);
+  }
+
+  $("ssBtn").addEventListener("click", () => {
+    $("ssPanel").classList.add("show");
+    $("ssFile").click();
+  });
+  $("ssFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    $("ssThumb").src = URL.createObjectURL(file);
+    $("ssPanel").classList.add("show");
+    ssConfirmed = false;
+    await runOcr(file);
+  });
+  function syncSpreadFromBidAsk() {
+    const bid = Number($("ssBidInput").value);
+    const ask = Number($("ssAskInput").value);
+    if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
+      $("ssSpreadInput").value = (ask - bid).toFixed(2);
+    }
+  }
+  $("ssBidInput").addEventListener("input", syncSpreadFromBidAsk);
+  $("ssAskInput").addEventListener("input", syncSpreadFromBidAsk);
+  $("ssApplyBtn").addEventListener("click", () => {
+    const bid = Number($("ssBidInput").value);
+    const spread = Number($("ssSpreadInput").value);
+    if (Number.isFinite(bid) && bid > 0) $("mt5RefInput").value = bid.toFixed(2);
+    if (Number.isFinite(spread) && spread > 0) {
+      $("spreadInput").value = spread.toFixed(2);
+      saveState();
+    }
+    ssConfirmed = true;
+    $("ssStatus").textContent = "Diterapkan ke MT5 Ref & Spread (tetap cek quote berjalan).";
+    analyze(false);
+  });
+  $("ssClearBtn").addEventListener("click", () => {
+    $("ssThumb").removeAttribute("src");
+    $("ssBidInput").value = "";
+    $("ssAskInput").value = "";
+    $("ssSpreadInput").value = "";
+    ssConfirmed = false;
+    $("ssStatus").textContent = "Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.";
+    analyze(false);
+  });
+
+  document.querySelectorAll("#tfGroup button").forEach((b) => b.addEventListener("click", () => {
+    tf = b.dataset.tf;
+    document.querySelectorAll("#tfGroup button").forEach((x) => x.classList.toggle("active", x === b));
+    analyze(true);
+  }));
+  $("linesBtn").addEventListener("click", () => {
+    showLines = !showLines;
+    $("linesBtn").classList.toggle("active", showLines);
+    drawPriceLines();
+  });
+  $("resetLinesBtn").addEventListener("click", () => {
+    showLines = true;
+    $("linesBtn").classList.add("active");
+    computeLevelsAndGuardrail(lastRows, lastSource.includes("Fallback"));
+  });
+  $("symbolSelect").addEventListener("change", () => analyze(true));
+  $("runBtn").addEventListener("click", () => analyze(true));
+  $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; analyze(false); });
+  $("spreadInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("maxLotInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("centPerPtInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; saveState(); analyze(false); });
+  $("resetLossBtn").addEventListener("click", () => { lossCount = 0; saveState(); analyze(false); });
+  $("themeBtn").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    $("themeBtn").textContent = next === "light" ? "☀" : "☾";
+    saveState();
+    initChart();
+    series.setData(lastRows);
+    chart.timeScale().fitContent();
+    drawPriceLines();
+  });
+  $("copyBtn").addEventListener("click", async () => {
+    const { side, order, sl, tp1, tp2, tp3, lot, tier } = state;
+    try {
+      await navigator.clipboard.writeText(`${side} | Order ${order} | SL ${sl} | TP ${tp1}/${tp2}/${tp3} | Lot ${lot} (${tier})`);
+      $("copyBtn").textContent = "OK";
+      setTimeout(() => { $("copyBtn").textContent = "Salin"; }, 1200);
+    } catch (_) {}
+  });
+
+  window.addEventListener("resize", () => {
+    if (!chart) return;
+    const host = $("chartHost");
+    chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+  });
+
+  initChart();
+  analyze(true);
+})();
+</script>
+</body>
+</html>
