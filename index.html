@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.26 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.34 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -29,14 +29,24 @@
   }
   button { cursor:pointer; }
   button.active { background:var(--accent); color:#f8fafc; border-color:#6b7280; }
-  .chart-box {
-    width:100%; height:66dvh; min-height:420px;
-    border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--panel);
+  .view-tabs {
+    display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;
   }
+  .chart-box {
+    width:100%; height:52dvh; min-height:280px; max-height:520px;
+    border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--panel);
+    touch-action:pan-y;
+  }
+  .chart-box.hidden-view { display:none; }
   .boxes { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .risk-drawer { display:none; gap:8px; }
+  .risk-drawer.show { display:grid; }
   @media (max-width:680px) {
     .boxes { grid-template-columns:repeat(2,1fr); }
-    .chart-box { height:58dvh; min-height:360px; }
+    .chart-box { height:38dvh; min-height:210px; max-height:320px; }
+  }
+  @media (max-height:540px) {
+    .chart-box { height:34dvh; min-height:185px; max-height:260px; }
   }
   .box { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:9px 11px; }
   .box small { display:block; color:var(--muted); font-size:0.7rem; text-transform:uppercase; }
@@ -90,10 +100,11 @@
 <div class="wrap">
   <div class="bar">
     <div class="group">
-      <select id="symbolSelect">
-        <option value="XAUUSD">XAUUSD</option>
-        <option value="BTCUSD">BTCUSD</option>
-      </select>
+      <input type="hidden" id="symbolSelect" value="XAUUSD" />
+      <div class="group" id="pairGroup">
+        <button type="button" data-symbol="XAUUSD" class="active">XAU</button>
+        <button type="button" data-symbol="BTCUSD">BTC</button>
+      </div>
       <div class="group" id="tfGroup">
         <button type="button" data-tf="M5" class="active">M5</button>
         <button type="button" data-tf="M15">M15</button>
@@ -103,13 +114,10 @@
     </div>
     <div class="group">
       <button type="button" id="ssBtn">Import SS</button>
-      <button type="button" id="ssToggleBtn" title="Buka/tutup panel SS tanpa menghapus data">Panel SS</button>
-      <input type="file" id="ssFile" accept="image/*" style="display:none;" />
+      <input type="file" id="ssFile" accept="image/*" multiple style="display:none;" />
       <button type="button" id="linesBtn" class="active">Garis</button>
-      <button type="button" id="resetLinesBtn">Reset Garis</button>
-      <button type="button" id="anchorMt5Btn">Anchor MT5</button>
-      <button type="button" id="autoAnchorBtn" title="Auto-Anchor OFF by default">Auto-Anchor: OFF</button>
-      <button type="button" id="ssOnlyBtn" class="active" title="Kunci input dari SS saja, nonaktifkan ketik manual">SS-Only: ON</button>
+      <button type="button" id="anchorMt5Btn">Anchor</button>
+      <button type="button" id="ssOnlyBtn" class="active" title="Kunci input dari SS saja">SS-Only</button>
       <button type="button" id="runBtn">Update</button>
       <button type="button" id="copyBtn">Salin</button>
       <button type="button" id="themeBtn">☾</button>
@@ -118,28 +126,32 @@
 
   <div class="ss-panel" id="ssPanel">
     <div class="group">
-      <img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />
+      <div id="ssThumbs" class="group" style="gap:4px;"><img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" /></div>
       <div>
-        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (Crop Quotes + OCR — Cek Ulang Sebelum Order)</div>
+        <div style="font-size:0.78rem; font-weight:700;">Auto-Baca SS MT5 (Full SS OCR — Cek Ulang Sebelum Order)</div>
         <div class="muted" id="ssStatus">Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.</div>
       </div>
     </div>
     <div class="ss-fields">
-      <select id="ssCropSelect" title="Area crop fokus OCR">
-        <option value="quotes_top">Crop: Quotes Atas</option>
-        <option value="quotes_mid">Crop: Quotes Tengah</option>
-        <option value="full">Crop: Full SS</option>
-      </select>
       <input type="number" id="ssBidInput" placeholder="Bid" step="0.01" />
       <input type="number" id="ssAskInput" placeholder="Ask" step="0.01" />
+      <input type="number" id="ssPtsInput" placeholder="Pts (mis. 640)" step="1" min="0" />
       <input type="number" id="ssSpreadInput" placeholder="Spread" step="0.01" />
-      <button type="button" id="ssReocrBtn">Baca Ulang</button>
+      <input type="number" id="ssEquityInput" placeholder="Equity (cent)" step="100000" />
       <button type="button" id="ssApplyBtn">Terapkan</button>
       <button type="button" id="ssCloseBtn">Tutup</button>
       <button type="button" id="ssClearBtn">Hapus</button>
     </div>
   </div>
 
+  <div class="view-tabs">
+    <div class="group" id="viewGroup">
+      <button type="button" data-view="split" class="active">Split</button>
+      <button type="button" data-view="chart">Chart</button>
+      <button type="button" data-view="order">Order</button>
+    </div>
+    <button type="button" id="riskDrawerBtn">Risiko</button>
+  </div>
   <div class="chart-box" id="chartHost"></div>
 
   <div class="boxes">
@@ -177,16 +189,21 @@
       <div class="field"><label>Bid (MT5)</label><input type="number" id="mt5RefInput" placeholder="Bid" step="0.01" /></div>
       <div class="field"><label>Ask (MT5)</label><input type="number" id="mt5AskInput" placeholder="Ask" step="0.01" /></div>
       <div class="field"><label>Spread</label><input type="number" id="spreadInput" value="0.20" step="0.05" /></div>
-      <div class="field"><label>MaxLot</label><input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" /></div>
       <div class="field"><label>Float(Cent)</label><input type="number" id="floatCentInput" value="0" step="100000" /></div>
-      <div class="field"><label>Cent/Pt</label><input type="number" id="centPerPtInput" value="185.17" step="1000" min="1" /></div>
     </div>
 
-    <div class="foot-meta">
-      <span id="metaLabel">Menunggu...</span>
-      <div class="foot-actions">
-        <button type="button" id="lossBtn">+Loss</button>
-        <button type="button" id="resetLossBtn">Reset</button>
+    <div class="risk-drawer" id="riskDrawer">
+      <div class="foot-inputs">
+        <div class="field"><label>Equity(Cent)</label><input type="number" id="equityCentInput" value="50000000" step="1000000" min="1000" /></div>
+        <div class="field"><label>MaxLot</label><input type="number" id="maxLotInput" value="1.00" step="0.05" min="0.01" /></div>
+        <div class="field"><label>Cent/Pt</label><input type="number" id="centPerPtInput" value="185.17" step="1000" min="1" /></div>
+      </div>
+      <div class="foot-meta">
+        <span id="metaLabel">Menunggu...</span>
+        <div class="foot-actions">
+          <button type="button" id="lossBtn">+Loss</button>
+          <button type="button" id="resetLossBtn">Reset</button>
+        </div>
       </div>
     </div>
   </div>
@@ -199,7 +216,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 50000; // 10% dari 500.000 IDR = 50.000 IDR = 5.000.000 cent IDR
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v326_state";
+  const STORE_KEY = "lwc_v334_state";
 
   function todayKey() {
     const d = new Date();
@@ -213,13 +230,14 @@
       return {
         lossCount: Math.max(0, Math.min(SPLIT, lossCount)),
         spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
-        maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 0.50,
+        equityCent: Number.isFinite(Number(s.equityCent)) && Number(s.equityCent) > 0 ? Number(s.equityCent) : 50000000,
+        maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 1.00,
         floatingCent: Number.isFinite(Number(s.floatingCent)) ? Number(s.floatingCent) : 0,
         centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 185.17,
         theme: s.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
-      return { lossCount: 0, spread: 0.20, maxLot: 0.50, floatingCent: 0, centPerPt: 185.17, theme: "dark" };
+      return { lossCount: 0, spread: 0.20, equityCent: 50000000, maxLot: 1.00, floatingCent: 0, centPerPt: 185.17, theme: "dark" };
     }
   }
 
@@ -275,6 +293,7 @@
 
   const $ = (id) => document.getElementById(id);
   $("spreadInput").value = saved.spread;
+  $("equityCentInput").value = saved.equityCent;
   $("maxLotInput").value = saved.maxLot;
   $("floatCentInput").value = saved.floatingCent;
   $("centPerPtInput").value = saved.centPerPt;
@@ -288,11 +307,11 @@
       el.readOnly = ssOnlyMode;
       el.style.opacity = ssOnlyMode ? "0.75" : "1";
     });
-    ["ssBidInput", "ssAskInput", "ssSpreadInput"].forEach((id) => {
+    ["ssBidInput", "ssAskInput", "ssPtsInput", "ssSpreadInput", "ssEquityInput"].forEach((id) => {
       const el = $(id);
       if (el) { el.readOnly = false; el.style.opacity = "1"; }
     });
-    $("ssOnlyBtn").textContent = ssOnlyMode ? "SS-Only: ON" : "SS-Only: OFF";
+    $("ssOnlyBtn").textContent = ssOnlyMode ? "SS-Only" : "Manual";
     $("ssOnlyBtn").classList.toggle("active", ssOnlyMode);
   }
   applySsOnlyLock();
@@ -303,7 +322,8 @@
         day: todayKey(),
         lossCount,
         spread: Number($("spreadInput").value) || 0.20,
-        maxLot: Math.max(0.01, Number($("maxLotInput").value) || 0.50),
+        equityCent: Math.max(1000, Number($("equityCentInput").value) || 50000000),
+        maxLot: Math.max(0.01, Number($("maxLotInput").value) || 1.00),
         floatingCent: Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0,
         centPerPt: Math.max(1, Number($("centPerPtInput").value) || 185.17),
         theme: document.documentElement.getAttribute("data-theme")
@@ -481,12 +501,15 @@
     const canOrder = !isFallback && spreadOk && dailyOk && ssOk && strength.mult > 0;
 
     const slPts = Math.max(0.1, Math.abs(sl - order));
+    const equityCent = Math.max(1000, Number($("equityCentInput").value) || 50000000);
     const floatingCent = Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0;
+    const effectiveEquityCent = Math.max(0, equityCent + (floatingCent < 0 ? floatingCent : 0));
+    const riskPerTradeCent = effectiveEquityCent * 0.10;
     const floatingLossIdr = floatingCent < 0 ? Math.abs(floatingCent) / CENT_PER_IDR : 0;
     const remDailyIdr = Math.max(0, DAILY_LIMIT_IDR - floatingLossIdr);
     const remTrades = Math.max(0, SPLIT - lossCount);
-    const effectiveBudgetIdr = remTrades > 0 ? Math.min(DAILY_LIMIT_IDR / SPLIT, remDailyIdr) : 0;
-    const maxTradeRiskCent = effectiveBudgetIdr * CENT_PER_IDR;
+    const effectiveBudgetIdr = remTrades > 0 ? Math.min(riskPerTradeCent / CENT_PER_IDR, remDailyIdr) : 0;
+    const maxTradeRiskCent = remTrades > 0 ? Math.min(riskPerTradeCent, remDailyIdr * CENT_PER_IDR) : 0;
 
     const baseLot = maxTradeRiskCent > 0 ? maxTradeRiskCent / (slPts * centPerPt) : 0;
     const rawLot = canOrder ? baseLot * strength.mult : 0;
@@ -605,6 +628,14 @@
       if (Number.isFinite(val)) floatCent = Math.round(val * mult);
     }
 
+    let equityCent = null;
+    const eqMatch = rawText.match(/equity[:\s._-]*([0-9][0-9\s.,]{4,16})/i);
+    if (eqMatch) {
+      const cleanedEq = eqMatch[1].replace(/\s+/g, "").replace(/,(?=\d{2}\b)/, ".").replace(/,/g, "");
+      const valEq = parseFloat(cleanedEq);
+      if (Number.isFinite(valEq) && valEq >= 10000) equityCent = Math.round(valEq);
+    }
+
     if (bid !== null && ask !== null) {
       const finalSpread = ptsSpread && Math.abs((ask - bid) - ptsSpread) > maxGap * 0.5
         ? ptsSpread
@@ -612,7 +643,10 @@
       if (ptsSpread && (!spread || spread <= 0.05)) {
         ask = Number((bid + ptsSpread).toFixed(2));
       }
-      return { bid, ask, spread: finalSpread, ptsSpread, floatCent };
+      return { bid, ask, spread: finalSpread, ptsSpread, floatCent, equityCent };
+    }
+    if (equityCent !== null || floatCent !== null) {
+      return { bid: null, ask: null, spread: null, ptsSpread: null, floatCent, equityCent };
     }
     return null;
   }
@@ -624,19 +658,22 @@
     }
     $("ssStatus").textContent = "Membaca screenshot MT5 (OCR)...";
     try {
-      const mode = $("ssCropSelect")?.value || "quotes_top";
-      const targetImg = await cropImageForOcr(file, mode);
+      const targetImg = await cropImageForOcr(file);
       const res = await Tesseract.recognize(targetImg, "eng");
       const parsed = parseOcrPrices(res?.data?.text || "", symbol);
       if (parsed) {
-        $("ssBidInput").value = parsed.bid.toFixed(2);
-        $("ssAskInput").value = parsed.ask.toFixed(2);
-        $("ssSpreadInput").value = parsed.spread.toFixed(2);
-        if (parsed.floatCent !== null) {
-          $("floatCentInput").value = parsed.floatCent;
-        }
+        if (parsed.bid !== null) $("ssBidInput").value = parsed.bid.toFixed(2);
+        if (parsed.ask !== null) $("ssAskInput").value = parsed.ask.toFixed(2);
+        if (parsed.ptsSpread) $("ssPtsInput").value = Math.round(parsed.ptsSpread * 100);
+        if (parsed.spread !== null) $("ssSpreadInput").value = parsed.spread.toFixed(2);
+        if (parsed.equityCent !== null) $("ssEquityInput").value = parsed.equityCent;
+        if (parsed.floatCent !== null) $("floatCentInput").value = parsed.floatCent;
         const ptsInfo = parsed.ptsSpread ? ` [${Math.round(parsed.ptsSpread * 100)} pts]` : "";
-        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}${ptsInfo}${parsed.floatCent !== null ? `, Float ${parsed.floatCent}` : ""}). Klik Terapkan.`;
+        const eqInfo = parsed.equityCent !== null ? `, Equity ${parsed.equityCent}` : "";
+        const quoteInfo = parsed.bid !== null && parsed.ask !== null
+          ? `Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${(parsed.spread || 0).toFixed(2)}${ptsInfo})`
+          : "Tab Trade / Akun";
+        $("ssStatus").textContent = `Terbaca ${quoteInfo}${eqInfo}${parsed.floatCent !== null ? `, Float ${parsed.floatCent}` : ""}. Klik Terapkan.`;
       } else {
         $("ssStatus").textContent = "Angka tidak terdeteksi jelas. Koreksi Bid/Ask & Spread lalu klik Terapkan.";
       }
@@ -676,8 +713,8 @@
     $("ssPanel").classList.add("show");
     $("ssFile").click();
   });
-  let lastSsFile = null;
-  function cropImageForOcr(file, mode) {
+  let lastSsFiles = [];
+  function cropImageForOcr(file) {
     return new Promise((resolve) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
@@ -686,22 +723,12 @@
           const canvas = document.createElement("canvas");
           const w = img.naturalWidth || img.width;
           const h = img.naturalHeight || img.height;
-          let sx = 0, sy = 0, sw = w, sh = h;
-          if (h > 400) {
-            if (mode === "quotes_top") {
-              sy = Math.round(h * 0.44);
-              sh = Math.round(h * 0.24);
-            } else if (mode === "quotes_mid") {
-              sy = Math.round(h * 0.56);
-              sh = Math.round(h * 0.24);
-            }
-          }
-          const scale = sw < 1200 ? 1.8 : 1.2;
-          canvas.width = Math.round(sw * scale);
-          canvas.height = Math.round(sh * scale);
+          const scale = w < 1200 ? 1.6 : 1.1;
+          canvas.width = Math.round(w * scale);
+          canvas.height = Math.round(h * scale);
           const ctx = canvas.getContext("2d");
-          ctx.filter = "grayscale(1) contrast(1.65) brightness(1.08)";
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          ctx.filter = "grayscale(1) contrast(1.5) brightness(1.06)";
+          ctx.drawImage(img, 0, 0, w, h, 0, 0, canvas.width, canvas.height);
           canvas.toBlob((blob) => {
             URL.revokeObjectURL(url);
             resolve(blob || file);
@@ -719,35 +746,103 @@
     });
   }
 
+  function renderSsThumbs(files) {
+    const box = $("ssThumbs");
+    if (!box) return;
+    box.innerHTML = "";
+    files.slice(0, 3).forEach((f, idx) => {
+      const img = document.createElement("img");
+      img.className = "ss-thumb";
+      img.style.width = "54px";
+      img.style.height = "44px";
+      img.alt = `SS ${idx + 1}`;
+      img.src = URL.createObjectURL(f);
+      box.appendChild(img);
+    });
+  }
+
+  async function runBatchOcr(files) {
+    const symbol = $("symbolSelect").value;
+    const list = Array.from(files || []).slice(0, 3);
+    if (!list.length) return;
+    if (typeof Tesseract === "undefined") {
+      $("ssStatus").textContent = "OCR offline/gagal dimuat. Isi Bid/Ask/Pts/Equity lalu klik Terapkan.";
+      return;
+    }
+    const merged = { bid: null, ask: null, spread: null, ptsSpread: null, equityCent: null, floatCent: null };
+    for (let i = 0; i < list.length; i++) {
+      $("ssStatus").textContent = `Membaca SS ${i + 1}/${list.length}...`;
+      try {
+        const targetImg = await cropImageForOcr(list[i]);
+        const res = await Tesseract.recognize(targetImg, "eng");
+        const parsed = parseOcrPrices(res?.data?.text || "", symbol);
+        if (parsed) {
+          if (merged.bid === null && parsed.bid !== null) merged.bid = parsed.bid;
+          if (merged.ask === null && parsed.ask !== null) merged.ask = parsed.ask;
+          if (merged.ptsSpread === null && parsed.ptsSpread) merged.ptsSpread = parsed.ptsSpread;
+          if (merged.spread === null && parsed.spread !== null) merged.spread = parsed.spread;
+          if (merged.equityCent === null && parsed.equityCent !== null) merged.equityCent = parsed.equityCent;
+          if (merged.floatCent === null && parsed.floatCent !== null) merged.floatCent = parsed.floatCent;
+        }
+      } catch (_) {}
+    }
+
+    if (merged.bid !== null) $("ssBidInput").value = merged.bid.toFixed(2);
+    if (merged.ask !== null) $("ssAskInput").value = merged.ask.toFixed(2);
+    if (merged.ptsSpread) $("ssPtsInput").value = Math.round(merged.ptsSpread * 100);
+    if (merged.spread !== null) $("ssSpreadInput").value = merged.spread.toFixed(2);
+    if (merged.equityCent !== null) $("ssEquityInput").value = merged.equityCent;
+    if (merged.floatCent !== null) $("floatCentInput").value = merged.floatCent;
+
+    const parts = [];
+    if (merged.bid !== null && merged.ask !== null) parts.push(`Bid ${merged.bid.toFixed(2)}/Ask ${merged.ask.toFixed(2)}`);
+    if (merged.spread !== null) parts.push(`Sp ${merged.spread.toFixed(2)}${merged.ptsSpread ? ` (${Math.round(merged.ptsSpread * 100)} pts)` : ""}`);
+    if (merged.equityCent !== null) parts.push(`Eq ${merged.equityCent}`);
+    if (merged.floatCent !== null) parts.push(`Float ${merged.floatCent}`);
+    $("ssStatus").textContent = parts.length
+      ? `Gabungan ${list.length} SS: ${parts.join(" • ")}. Cek lalu Terapkan.`
+      : `Terbaca ${list.length} SS (angka kurang jelas). Koreksi lalu klik Terapkan.`;
+  }
+
   $("ssFile").addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    lastSsFile = file;
-    $("ssThumb").src = URL.createObjectURL(file);
+    const files = e.target.files;
+    if (!files || !files.length) return;
+    lastSsFiles = Array.from(files).slice(0, 3);
+    renderSsThumbs(lastSsFiles);
     $("ssPanel").classList.add("show");
     ssConfirmed = false;
-    await runOcr(file);
-  });
-  $("ssReocrBtn").addEventListener("click", async () => {
-    if (!lastSsFile) return;
-    await runOcr(lastSsFile);
-  });
-  $("ssCropSelect").addEventListener("change", async () => {
-    if (!lastSsFile) return;
-    await runOcr(lastSsFile);
+    await runBatchOcr(lastSsFiles);
   });
   function syncSpreadFromBidAsk() {
     const bid = Number($("ssBidInput").value);
     const ask = Number($("ssAskInput").value);
-    if (Number.isFinite(bid) && Number.isFinite(ask) && ask >= bid && bid > 0) {
-      $("ssSpreadInput").value = (ask - bid).toFixed(2);
+    if (Number.isFinite(bid) && Number.isFinite(ask) && ask > bid && bid > 0) {
+      const diff = Number((ask - bid).toFixed(2));
+      $("ssSpreadInput").value = diff.toFixed(2);
+      $("ssPtsInput").value = Math.round(diff * 100);
+    }
+  }
+  function syncSpreadFromPts() {
+    const pts = Number($("ssPtsInput").value);
+    if (!Number.isFinite(pts) || pts <= 0) return;
+    const sp = Number((pts * 0.01).toFixed(2));
+    $("ssSpreadInput").value = sp.toFixed(2);
+    const bid = Number($("ssBidInput").value);
+    const ask = Number($("ssAskInput").value);
+    if (Number.isFinite(bid) && bid > 0 && (!Number.isFinite(ask) || ask <= bid)) {
+      $("ssAskInput").value = (bid + sp).toFixed(2);
     }
   }
   $("ssBidInput").addEventListener("input", syncSpreadFromBidAsk);
   $("ssAskInput").addEventListener("input", syncSpreadFromBidAsk);
+  $("ssPtsInput").addEventListener("input", syncSpreadFromPts);
   $("ssApplyBtn").addEventListener("click", () => {
     const bid = Number($("ssBidInput").value);
     const ask = Number($("ssAskInput").value);
+    const eqInput = Number($("ssEquityInput").value);
+    if (Number.isFinite(eqInput) && eqInput >= 1000) {
+      $("equityCentInput").value = Math.round(eqInput);
+    }
     let spread = Number($("ssSpreadInput").value);
     if (Number.isFinite(bid) && bid > 0) $("mt5RefInput").value = bid.toFixed(2);
     if (Number.isFinite(ask) && ask > 0) $("mt5AskInput").value = ask.toFixed(2);
@@ -756,8 +851,20 @@
       $("ssSpreadInput").value = spread.toFixed(2);
     }
     const symNow = $("symbolSelect").value;
+    const ptsVal = Number($("ssPtsInput").value);
+    const hasValidPair = Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask > bid;
+    if (hasValidPair) {
+      spread = Number((ask - bid).toFixed(2));
+    } else if (Number.isFinite(ptsVal) && ptsVal > 0) {
+      spread = Number((ptsVal * 0.01).toFixed(2));
+      if (Number.isFinite(bid) && bid > 0) $("mt5AskInput").value = (bid + spread).toFixed(2);
+    }
     if (symNow === "BTCUSD" && Number.isFinite(spread) && spread > 0 && spread <= 0.05) {
-      $("ssStatus").textContent = "Peringatan: Spread 0.01/0.05 tidak wajar untuk BTCUSDc (cek 6.40 / 640 pts).";
+      if (Number.isFinite(ptsVal) && ptsVal > 0) {
+        spread = Number((ptsVal * 0.01).toFixed(2));
+      } else {
+        $("ssStatus").textContent = "Peringatan: Spread 0.01/0.05 tidak wajar untuk BTCUSDc (isi Pts mis. 640 atau Spread 6.40).";
+      }
     }
     if (Number.isFinite(spread) && spread > 0) {
       $("spreadInput").value = spread.toFixed(2);
@@ -770,17 +877,17 @@
     if (autoAnchor) runAnchorMt5(true);
     $("ssStatus").textContent = "Tersinkron ke footer. Klik Tutup jika sudah yakin, atau Hapus untuk ulang.";
   });
-  $("ssToggleBtn").addEventListener("click", () => {
-    $("ssPanel").classList.toggle("show");
-  });
   $("ssCloseBtn").addEventListener("click", () => {
     $("ssPanel").classList.remove("show");
   });
   $("ssClearBtn").addEventListener("click", () => {
-    $("ssThumb").removeAttribute("src");
+    lastSsFiles = [];
+    $("ssThumbs").innerHTML = '<img id="ssThumb" class="ss-thumb" alt="Preview SS MT5" />';
     $("ssBidInput").value = "";
     $("ssAskInput").value = "";
+    $("ssPtsInput").value = "";
     $("ssSpreadInput").value = "";
+    $("ssEquityInput").value = "";
     ssConfirmed = false;
     $("ssStatus").textContent = "Pilih screenshot MT5 untuk membaca Bid, Ask, dan Spread.";
     analyze(false);
@@ -795,11 +902,6 @@
     showLines = !showLines;
     $("linesBtn").classList.toggle("active", showLines);
     drawPriceLines();
-  });
-  $("resetLinesBtn").addEventListener("click", () => {
-    showLines = true;
-    $("linesBtn").classList.add("active");
-    computeLevelsAndGuardrail(lastRows, lastSource.includes("Fallback"));
   });
   function runAnchorMt5(silentIfMissing = false) {
     if (!lastRows.length) return;
@@ -836,12 +938,15 @@
     const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
 
     const slPts = Math.max(0.1, Math.abs(sl - order));
+    const equityCent = Math.max(1000, Number($("equityCentInput").value) || 50000000);
     const floatingCent = Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0;
+    const effectiveEquityCent = Math.max(0, equityCent + (floatingCent < 0 ? floatingCent : 0));
+    const riskPerTradeCent = effectiveEquityCent * 0.10;
     const floatingLossIdr = floatingCent < 0 ? Math.abs(floatingCent) / CENT_PER_IDR : 0;
     const remDailyIdr = Math.max(0, DAILY_LIMIT_IDR - floatingLossIdr);
     const remTrades = Math.max(0, SPLIT - lossCount);
-    const effectiveBudgetIdr = remTrades > 0 ? Math.min(DAILY_LIMIT_IDR / SPLIT, remDailyIdr) : 0;
-    const maxTradeRiskCent = effectiveBudgetIdr * CENT_PER_IDR;
+    const effectiveBudgetIdr = remTrades > 0 ? Math.min(riskPerTradeCent / CENT_PER_IDR, remDailyIdr) : 0;
+    const maxTradeRiskCent = remTrades > 0 ? Math.min(riskPerTradeCent, remDailyIdr * CENT_PER_IDR) : 0;
 
     const baseLot = maxTradeRiskCent > 0 ? maxTradeRiskCent / (slPts * centPerPt) : 0;
     const rawLot = canOrder ? baseLot * strength.mult : 0;
@@ -881,20 +986,20 @@
   }
 
   $("anchorMt5Btn").addEventListener("click", () => runAnchorMt5(false));
-  $("autoAnchorBtn").addEventListener("click", () => {
-    autoAnchor = !autoAnchor;
-    $("autoAnchorBtn").textContent = autoAnchor ? "Auto-Anchor: ON" : "Auto-Anchor: OFF";
-    $("autoAnchorBtn").classList.toggle("active", autoAnchor);
-    if (autoAnchor) runAnchorMt5(true);
-  });
   const CENT_PRESETS = { BTCUSD: 185.17, XAUUSD: 1853045 };
-  $("symbolSelect").addEventListener("change", () => {
-    const sym = $("symbolSelect").value;
+  function setSymbol(sym) {
+    $("symbolSelect").value = sym;
+    document.querySelectorAll("#pairGroup button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.symbol === sym);
+    });
     if (CENT_PRESETS[sym]) {
       $("centPerPtInput").value = CENT_PRESETS[sym];
       saveState();
     }
     analyze(true);
+  }
+  document.querySelectorAll("#pairGroup button").forEach((b) => {
+    b.addEventListener("click", () => setSymbol(b.dataset.symbol));
   });
   let updating = false;
   $("runBtn").addEventListener("click", async () => {
@@ -914,6 +1019,7 @@
   $("mt5RefInput").addEventListener("input", () => { if (ssOnlyMode) return; ssConfirmed = false; syncBidAskSpread("bid"); analyze(false); scheduleAutoAnchor(); });
   $("mt5AskInput").addEventListener("input", () => { if (ssOnlyMode) return; ssConfirmed = false; syncBidAskSpread("ask"); analyze(false); scheduleAutoAnchor(); });
   $("spreadInput").addEventListener("change", () => { if (ssOnlyMode) return; syncBidAskSpread("spread"); saveState(); analyze(false); scheduleAutoAnchor(); });
+  $("equityCentInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("maxLotInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("floatCentInput").addEventListener("input", () => { if (ssOnlyMode) return; saveState(); analyze(false); });
   $("centPerPtInput").addEventListener("change", () => { saveState(); analyze(false); });
@@ -969,8 +1075,31 @@
     ro.observe($("chartHost"));
   }
 
+  let viewMode = "split";
+  function applyViewMode() {
+    const host = $("chartHost");
+    const boxes = document.querySelector(".boxes");
+    host.classList.toggle("hidden-view", viewMode === "order");
+    if (boxes) boxes.style.display = viewMode === "chart" ? "none" : "grid";
+    document.querySelectorAll("#viewGroup button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === viewMode);
+    });
+    if (viewMode !== "order") requestAnimationFrame(syncChartSize);
+  }
+  document.querySelectorAll("#viewGroup button").forEach((b) => {
+    b.addEventListener("click", () => {
+      viewMode = b.dataset.view;
+      applyViewMode();
+    });
+  });
+  $("riskDrawerBtn").addEventListener("click", () => {
+    const open = $("riskDrawer").classList.toggle("show");
+    $("riskDrawerBtn").classList.toggle("active", open);
+  });
+
   initChart();
   analyze(true);
+  applyViewMode();
 })();
 </script>
 </body>
