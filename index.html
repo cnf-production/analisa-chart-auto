@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.16 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.17 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -82,6 +82,7 @@
     </div>
     <div class="group">
       <button type="button" id="ssBtn">Import SS</button>
+      <button type="button" id="ssToggleBtn" title="Buka/tutup panel SS tanpa menghapus data">Panel SS</button>
       <input type="file" id="ssFile" accept="image/*" style="display:none;" />
       <button type="button" id="linesBtn" class="active">Garis</button>
       <button type="button" id="resetLinesBtn">Reset Garis</button>
@@ -107,6 +108,7 @@
       <input type="number" id="ssAskInput" placeholder="Ask" step="0.01" />
       <input type="number" id="ssSpreadInput" placeholder="Spread" step="0.01" />
       <button type="button" id="ssApplyBtn">Terapkan</button>
+      <button type="button" id="ssCloseBtn">Tutup</button>
       <button type="button" id="ssClearBtn">Hapus</button>
     </div>
   </div>
@@ -154,7 +156,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v316_state";
+  const STORE_KEY = "lwc_v317_state";
 
   function todayKey() {
     const d = new Date();
@@ -570,6 +572,12 @@
     $("ssStatus").textContent = "Bid, Ask & Spread tersinkron (tetap cek quote berjalan).";
     analyze(false);
     if (autoAnchor) runAnchorMt5(true);
+    $("ssStatus").textContent = "Tersinkron ke footer. Klik Tutup jika sudah yakin, atau Hapus untuk ulang.";
+  });
+  $("ssToggleBtn").addEventListener("click", () => {
+    $("ssPanel").classList.toggle("show");
+  });
+  $("ssCloseBtn").addEventListener("click", () => {
     $("ssPanel").classList.remove("show");
   });
   $("ssClearBtn").addEventListener("click", () => {
