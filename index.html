@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.22 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.23 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -156,13 +156,13 @@
         <span class="muted">Plafon Cap</span>
       </div>
       <div class="foot-card">
-        <small>Est. Rugi di SL</small>
-        <strong id="lossVal">Rp 0</strong>
-        <span class="muted" id="budgetWarn">Budget 250rb</span>
+        <small>Est. Rugi di SL (Cent)</small>
+        <strong id="lossVal">0 cent</strong>
+        <span class="muted" id="budgetWarn">Budget 25.000.000 cent</span>
       </div>
       <div class="foot-card">
-        <small>Sisa Buffer Hari Ini</small>
-        <strong id="bufVal">Rp 500.000</strong>
+        <small>Sisa Buffer (Cent)</small>
+        <strong id="bufVal">50.000.000 cent</strong>
         <span class="muted" id="spreadWarn">Spread OK</span>
       </div>
     </div>
@@ -193,7 +193,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v322_state";
+  const STORE_KEY = "lwc_v323_state";
 
   function todayKey() {
     const d = new Date();
@@ -490,9 +490,10 @@
 
     const sym = $("symbolSelect").value;
     const ptFactor = sym === "BTCUSD" ? 100 : 1;
-    const estLossIdr = Math.round((lotNum * slPts * ptFactor * centPerPt) / CENT_PER_IDR);
+    const estLossCent = Math.round(lotNum * slPts * ptFactor * centPerPt);
+    const estLossIdr = Math.round(estLossCent / CENT_PER_IDR);
     const tp1Pts = Math.abs(tp1 - order);
-    const estTp1Idr = Math.round((lotNum * tp1Pts * ptFactor * centPerPt) / CENT_PER_IDR);
+    const estTp1Cent = Math.round(lotNum * tp1Pts * ptFactor * centPerPt);
 
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
@@ -504,8 +505,9 @@
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("lotVal").textContent = lotStr;
     $("saranLotVal").textContent = saranStr;
-    $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
-    $("bufVal").textContent = "Rp " + Math.round(remDailyIdr).toLocaleString("id-ID");
+    const remDailyCent = Math.round(remDailyIdr * CENT_PER_IDR);
+    $("lossVal").textContent = estLossCent.toLocaleString("id-ID") + " cent";
+    $("bufVal").textContent = remDailyCent.toLocaleString("id-ID") + " cent";
 
     const tierTag = $("tierTag");
     tierTag.textContent = tierLabel;
@@ -518,13 +520,13 @@
     else if (canOrder) { tag.textContent = "SIAP (SS OK)"; tag.className = "tag ok"; }
     else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
 
-    const tradeCapIdr = Math.round(effectiveBudgetIdr);
-    $("budgetWarn").textContent = estLossIdr > tradeCapIdr ? `> Budget (${tradeCapIdr.toLocaleString("id-ID")})` : `Budget ${tradeCapIdr.toLocaleString("id-ID")}`;
+    const tradeCapCent = Math.round(effectiveBudgetIdr * CENT_PER_IDR);
+    $("budgetWarn").textContent = estLossCent > tradeCapCent ? `> Budget (${tradeCapCent.toLocaleString("id-ID")} c)` : `Budget ${tradeCapCent.toLocaleString("id-ID")} c`;
     $("spreadWarn").textContent = !bidAskValid ? "Cek Bid/Ask" : (spreadOk ? `Spread ${spread.toFixed(2)} OK` : `Spread ${spread.toFixed(2)} TINGGI`);
 
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
     const qTag = (hasBid || hasAsk) ? ` • B:${effectiveBid.toFixed(2)}/A:${effectiveAsk.toFixed(2)}` : "";
-    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Est TP1 ~Rp ${estTp1Idr.toLocaleString("id-ID")} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
+    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Est TP1 ~${estTp1Cent.toLocaleString("id-ID")} cent • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
 
     drawPriceLines();
     return { isSell, effectiveBid, effectiveAsk, spread, slDist, off, maxLot, centPerPt, slPts, floatingCent, remDailyIdr, remTrades, effectiveBudgetIdr, maxTradeRiskCent, canOrder, strength, isFallback };
@@ -785,7 +787,7 @@
 
     const symA = $("symbolSelect").value;
     const ptFactorA = symA === "BTCUSD" ? 100 : 1;
-    const estLossIdr = Math.round((lotNum * slPts * ptFactorA * centPerPt) / CENT_PER_IDR);
+    const estLossCentA = Math.round(lotNum * slPts * ptFactorA * centPerPt);
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
     state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, saran: saranStr, tier: tierLabel };
@@ -796,8 +798,8 @@
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("lotVal").textContent = lotStr;
     $("saranLotVal").textContent = saranStr;
-    $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
-    $("bufVal").textContent = "Rp " + Math.round(remDailyIdr).toLocaleString("id-ID");
+    $("lossVal").textContent = estLossCentA.toLocaleString("id-ID") + " cent";
+    $("bufVal").textContent = Math.round(remDailyIdr * CENT_PER_IDR).toLocaleString("id-ID") + " cent";
     showLines = true;
     $("linesBtn").classList.add("active");
     drawPriceLines();
