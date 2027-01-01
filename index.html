@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.13 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.15 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -86,6 +86,8 @@
       <button type="button" id="linesBtn" class="active">Garis</button>
       <button type="button" id="resetLinesBtn">Reset Garis</button>
       <button type="button" id="anchorMt5Btn">Anchor MT5</button>
+      <button type="button" id="autoAnchorBtn" title="Auto-Anchor OFF by default">Auto-Anchor: OFF</button>
+      <button type="button" id="ssOnlyBtn" class="active" title="Kunci input dari SS saja, nonaktifkan ketik manual">SS-Only: ON</button>
       <button type="button" id="runBtn">Update</button>
       <button type="button" id="copyBtn">Salin</button>
       <button type="button" id="themeBtn">☾</button>
@@ -152,7 +154,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v313_state";
+  const STORE_KEY = "lwc_v315_state";
 
   function todayKey() {
     const d = new Date();
@@ -179,7 +181,7 @@
   const saved = loadSaved();
   document.documentElement.setAttribute("data-theme", saved.theme);
 
-  let tf = "M5", lossCount = saved.lossCount, showLines = true, ssConfirmed = false;
+  let tf = "M5", lossCount = saved.lossCount, showLines = true, ssConfirmed = false, autoAnchor = false, ssOnlyMode = true, anchorTimer = null;
   let chart = null, series = null, priceLines = [], lastRows = [], lastSource = "Fallback";
   let liveQuote = { bid: 0, ask: 0, spread: saved.spread };
   let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00", tier: "STOP 0.00x" };
@@ -232,6 +234,19 @@
   $("floatCentInput").value = saved.floatingCent;
   $("centPerPtInput").value = saved.centPerPt;
   $("themeBtn").textContent = saved.theme === "light" ? "☀" : "☾";
+
+  function applySsOnlyLock() {
+    const ids = ["mt5RefInput", "mt5AskInput", "spreadInput", "floatCentInput"];
+    ids.forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.readOnly = ssOnlyMode;
+      el.style.opacity = ssOnlyMode ? "0.75" : "1";
+    });
+    $("ssOnlyBtn").textContent = ssOnlyMode ? "SS-Only: ON" : "SS-Only: OFF";
+    $("ssOnlyBtn").classList.toggle("active", ssOnlyMode);
+  }
+  applySsOnlyLock();
 
   function saveState() {
     try {
@@ -397,7 +412,8 @@
     const spreadOk = spread <= slDist * 0.15;
     const dailyOk = lossCount < SPLIT;
     const strength = calcStrength(closes, ema20, ema50, slDist, spread, isFallback);
-    const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
+    const ssOk = !ssOnlyMode || ssConfirmed;
+    const canOrder = !isFallback && spreadOk && dailyOk && ssOk && strength.mult > 0;
 
     const slPts = Math.max(0.1, Math.abs(sl - order));
     const floatingCent = Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0;
@@ -439,7 +455,8 @@
     const tag = $("gateTag");
     if (!dailyOk) { tag.textContent = "STOP HARIAN"; tag.className = "tag bad"; }
     else if (isFallback) { tag.textContent = "TAHAN (FALLBACK)"; tag.className = "tag warn"; }
-    else if (canOrder) { tag.textContent = ssConfirmed ? "SIAP (SS OK)" : "SIAP PENDING"; tag.className = "tag ok"; }
+    else if (!ssOk) { tag.textContent = "WAJIB IMPORT SS"; tag.className = "tag warn"; }
+    else if (canOrder) { tag.textContent = "SIAP (SS OK)"; tag.className = "tag ok"; }
     else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
 
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -459,7 +476,15 @@
       const sorted = [...new Set(inRange.map((n) => Number(n.toFixed(2))))].sort((a, b) => a - b);
       const bid = sorted[0];
       const ask = sorted.find((n) => n >= bid && (n - bid) <= (symbol === "BTCUSD" ? 250 : 5)) ?? bid;
-      return { bid, ask, spread: Number(Math.max(0.01, ask - bid).toFixed(2)) };
+      const floatMatch = (text || "").match(/[-−]?\d+(?:[.,]\d+)?\s*[MKk](?=\b|\s|$)/);
+      let floatCent = null;
+      if (floatMatch) {
+        const raw = floatMatch[0].replace("−", "-").replace(",", ".").trim();
+        const mult = /[mM]$/.test(raw) ? 1000000 : 1000;
+        const val = parseFloat(raw);
+        if (Number.isFinite(val)) floatCent = Math.round(val * mult);
+      }
+      return { bid, ask, spread: Number(Math.max(0.01, ask - bid).toFixed(2)), floatCent };
     }
     return null;
   }
@@ -478,7 +503,10 @@
         $("ssBidInput").value = parsed.bid.toFixed(2);
         $("ssAskInput").value = parsed.ask.toFixed(2);
         $("ssSpreadInput").value = parsed.spread.toFixed(2);
-        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}). Klik Terapkan.`;
+        if (parsed.floatCent !== null) {
+          $("floatCentInput").value = parsed.floatCent;
+        }
+        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}${parsed.floatCent !== null ? `, Float ${parsed.floatCent}` : ""}). Klik Terapkan.`;
       } else {
         $("ssStatus").textContent = "Angka tidak terdeteksi jelas. Koreksi Bid/Ask & Spread lalu klik Terapkan.";
       }
@@ -541,6 +569,7 @@
     ssConfirmed = true;
     $("ssStatus").textContent = "Bid, Ask & Spread tersinkron (tetap cek quote berjalan).";
     analyze(false);
+    if (autoAnchor) runAnchorMt5(true);
   });
   $("ssClearBtn").addEventListener("click", () => {
     $("ssThumb").removeAttribute("src");
@@ -567,13 +596,13 @@
     $("linesBtn").classList.add("active");
     computeLevelsAndGuardrail(lastRows, lastSource.includes("Fallback"));
   });
-  $("anchorMt5Btn").addEventListener("click", () => {
+  function runAnchorMt5(silentIfMissing = false) {
     if (!lastRows.length) return;
     const symbol = $("symbolSelect").value;
     const bidVal = Number($("mt5RefInput").value);
     const askVal = Number($("mt5AskInput").value);
     if (!(Number.isFinite(bidVal) && bidVal > 0) && !(Number.isFinite(askVal) && askVal > 0)) {
-      $("metaLabel").textContent = "Isi Bid/Ask MT5 dulu sebelum Anchor MT5";
+      if (!silentIfMissing) $("metaLabel").textContent = "Isi Bid/Ask MT5 dulu sebelum Anchor MT5";
       return;
     }
     const closes = lastRows.map((r) => r.close);
@@ -635,15 +664,34 @@
     showLines = true;
     $("linesBtn").classList.add("active");
     drawPriceLines();
-    $("metaLabel").textContent = `Anchored MT5 (${effBid.toFixed(2)}/${effAsk.toFixed(2)}) • Loss ${lossCount}/${SPLIT}`;
+    $("metaLabel").textContent = `${autoAnchor ? "Auto-Anchored" : "Anchored"} MT5 (${effBid.toFixed(2)}/${effAsk.toFixed(2)}) • Loss ${lossCount}/${SPLIT}`;
+  }
+
+  function scheduleAutoAnchor() {
+    if (!autoAnchor) return;
+    if (anchorTimer) clearTimeout(anchorTimer);
+    anchorTimer = setTimeout(() => runAnchorMt5(true), 450);
+  }
+
+  $("anchorMt5Btn").addEventListener("click", () => runAnchorMt5(false));
+  $("autoAnchorBtn").addEventListener("click", () => {
+    autoAnchor = !autoAnchor;
+    $("autoAnchorBtn").textContent = autoAnchor ? "Auto-Anchor: ON" : "Auto-Anchor: OFF";
+    $("autoAnchorBtn").classList.toggle("active", autoAnchor);
+    if (autoAnchor) runAnchorMt5(true);
   });
   $("symbolSelect").addEventListener("change", () => analyze(true));
   $("runBtn").addEventListener("click", () => analyze(true));
-  $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; syncBidAskSpread("bid"); analyze(false); });
-  $("mt5AskInput").addEventListener("input", () => { ssConfirmed = false; syncBidAskSpread("ask"); analyze(false); });
-  $("spreadInput").addEventListener("change", () => { syncBidAskSpread("spread"); saveState(); analyze(false); });
+  $("ssOnlyBtn").addEventListener("click", () => {
+    ssOnlyMode = !ssOnlyMode;
+    applySsOnlyLock();
+    analyze(false);
+  });
+  $("mt5RefInput").addEventListener("input", () => { if (ssOnlyMode) return; ssConfirmed = false; syncBidAskSpread("bid"); analyze(false); scheduleAutoAnchor(); });
+  $("mt5AskInput").addEventListener("input", () => { if (ssOnlyMode) return; ssConfirmed = false; syncBidAskSpread("ask"); analyze(false); scheduleAutoAnchor(); });
+  $("spreadInput").addEventListener("change", () => { if (ssOnlyMode) return; syncBidAskSpread("spread"); saveState(); analyze(false); scheduleAutoAnchor(); });
   $("maxLotInput").addEventListener("change", () => { saveState(); analyze(false); });
-  $("floatCentInput").addEventListener("input", () => { saveState(); analyze(false); });
+  $("floatCentInput").addEventListener("input", () => { if (ssOnlyMode) return; saveState(); analyze(false); });
   $("centPerPtInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; saveState(); analyze(false); });
   $("resetLossBtn").addEventListener("click", () => { lossCount = 0; saveState(); analyze(false); });
