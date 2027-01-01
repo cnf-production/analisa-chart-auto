@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.19 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.21 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -47,11 +47,32 @@
   .tag.warn { color:#fcd34d; background:rgba(245,158,11,.16); }
   .tag.info { color:#7dd3fc; background:rgba(56,189,248,.16); }
   .foot {
-    display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;
-    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:7px 11px;
+    display:grid; gap:10px;
+    background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 12px;
     font-size:0.8rem; font-family:ui-monospace,monospace;
   }
-  .foot input { width:98px; padding:4px 7px; }
+  .foot-summary {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:8px;
+  }
+  @media (max-width:680px) {
+    .foot-summary { grid-template-columns:repeat(2,1fr); }
+  }
+  .foot-card {
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:7px 9px;
+  }
+  .foot-card small { display:block; color:var(--muted); font-family:system-ui,sans-serif; font-size:0.68rem; text-transform:uppercase; }
+  .foot-card strong { display:block; margin-top:2px; font-size:0.95rem; }
+  .foot-meta {
+    display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;
+    color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem;
+  }
+  .foot-inputs {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px; align-items:end;
+  }
+  .field { display:grid; gap:3px; }
+  .field label { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.7rem; }
+  .foot input { width:100%; padding:6px 8px; }
+  .foot-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:flex-end; }
   .muted { color:var(--muted); font-family:system-ui,sans-serif; font-size:0.74rem; }
   .ss-panel {
     display:none; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
@@ -123,28 +144,44 @@
   </div>
 
   <div class="foot">
-    <div>
-      Lot Cent: <strong id="lotVal">0.00</strong> <span class="tag info" id="tierTag">STOP 0.00x</span> •
-      Saran SL: <strong id="saranLotVal">0.00</strong> •
-      Rugi: <strong id="lossVal">Rp 0</strong> •
-      Sisa Buffer: <strong id="bufVal">Rp 500.000</strong> •
-      <span class="muted" id="metaLabel">Menunggu...</span>
+    <div class="foot-summary">
+      <div class="foot-card">
+        <small>Lot Cent (Pakai Min)</small>
+        <strong id="lotVal">0.00</strong>
+        <span class="tag info" id="tierTag">STOP 0.00x</span>
+      </div>
+      <div class="foot-card">
+        <small>Saran Aman (SL)</small>
+        <strong id="saranLotVal">0.00</strong>
+        <span class="muted">Plafon Cap</span>
+      </div>
+      <div class="foot-card">
+        <small>Est. Rugi di SL</small>
+        <strong id="lossVal">Rp 0</strong>
+        <span class="muted" id="budgetWarn">Budget 250rb</span>
+      </div>
+      <div class="foot-card">
+        <small>Sisa Buffer Hari Ini</small>
+        <strong id="bufVal">Rp 500.000</strong>
+        <span class="muted" id="spreadWarn">Spread OK</span>
+      </div>
     </div>
-    <div class="group">
-      <label class="muted">Bid</label>
-      <input type="number" id="mt5RefInput" placeholder="Bid" step="0.01" />
-      <label class="muted">Ask</label>
-      <input type="number" id="mt5AskInput" placeholder="Ask" step="0.01" />
-      <label class="muted">Spread</label>
-      <input type="number" id="spreadInput" value="0.20" step="0.05" />
-      <label class="muted">MaxLot</label>
-      <input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" />
-      <label class="muted">Float(Cent)</label>
-      <input type="number" id="floatCentInput" value="0" step="100000" />
-      <label class="muted">Cent/Pt</label>
-      <input type="number" id="centPerPtInput" value="1853045" step="1000" min="1" />
-      <button type="button" id="lossBtn">+Loss</button>
-      <button type="button" id="resetLossBtn">Reset</button>
+
+    <div class="foot-inputs">
+      <div class="field"><label>Bid (MT5)</label><input type="number" id="mt5RefInput" placeholder="Bid" step="0.01" /></div>
+      <div class="field"><label>Ask (MT5)</label><input type="number" id="mt5AskInput" placeholder="Ask" step="0.01" /></div>
+      <div class="field"><label>Spread</label><input type="number" id="spreadInput" value="0.20" step="0.05" /></div>
+      <div class="field"><label>MaxLot</label><input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" /></div>
+      <div class="field"><label>Float(Cent)</label><input type="number" id="floatCentInput" value="0" step="100000" /></div>
+      <div class="field"><label>Cent/Pt</label><input type="number" id="centPerPtInput" value="185.17" step="1000" min="1" /></div>
+    </div>
+
+    <div class="foot-meta">
+      <span id="metaLabel">Menunggu...</span>
+      <div class="foot-actions">
+        <button type="button" id="lossBtn">+Loss</button>
+        <button type="button" id="resetLossBtn">Reset</button>
+      </div>
     </div>
   </div>
 </div>
@@ -156,7 +193,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v319_state";
+  const STORE_KEY = "lwc_v321_state";
 
   function todayKey() {
     const d = new Date();
@@ -172,11 +209,11 @@
         spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
         maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 0.50,
         floatingCent: Number.isFinite(Number(s.floatingCent)) ? Number(s.floatingCent) : 0,
-        centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 1853045,
+        centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 185.17,
         theme: s.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
-      return { lossCount: 0, spread: 0.20, maxLot: 0.50, floatingCent: 0, centPerPt: 1853045, theme: "dark" };
+      return { lossCount: 0, spread: 0.20, maxLot: 0.50, floatingCent: 0, centPerPt: 185.17, theme: "dark" };
     }
   }
 
@@ -258,7 +295,7 @@
         spread: Number($("spreadInput").value) || 0.20,
         maxLot: Math.max(0.01, Number($("maxLotInput").value) || 0.50),
         floatingCent: Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0,
-        centPerPt: Math.max(1, Number($("centPerPtInput").value) || 1853045),
+        centPerPt: Math.max(1, Number($("centPerPtInput").value) || 185.17),
         theme: document.documentElement.getAttribute("data-theme")
       }));
     } catch (_) {}
@@ -424,9 +461,10 @@
     const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
     const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
     const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
-    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 1853045);
+    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 185.17);
 
-    const spreadOk = spread <= slDist * 0.15;
+    const bidAskValid = (!hasBid || !hasAsk) ? true : (askVal > bidVal);
+    const spreadOk = bidAskValid && (spread > 0) && (spread <= slDist * 0.15);
     const dailyOk = lossCount < SPLIT;
     const strength = calcStrength(closes, ema20, ema50, slDist, spread, isFallback);
     const ssOk = !ssOnlyMode || ssConfirmed;
@@ -450,7 +488,11 @@
     const saranNum = saranRaw >= 0.01 ? Math.floor(saranRaw * 100) / 100 : 0;
     const saranStr = saranNum === 0 ? "0.00" : saranNum.toFixed(2);
 
-    const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
+    const sym = $("symbolSelect").value;
+    const ptFactor = sym === "BTCUSD" ? 100 : 1;
+    const estLossIdr = Math.round((lotNum * slPts * ptFactor * centPerPt) / CENT_PER_IDR);
+    const tp1Pts = Math.abs(tp1 - order);
+    const estTp1Idr = Math.round((lotNum * tp1Pts * ptFactor * centPerPt) / CENT_PER_IDR);
 
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
@@ -476,9 +518,13 @@
     else if (canOrder) { tag.textContent = "SIAP (SS OK)"; tag.className = "tag ok"; }
     else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
 
+    const tradeCapIdr = Math.round(effectiveBudgetIdr);
+    $("budgetWarn").textContent = estLossIdr > tradeCapIdr ? `> Budget (${tradeCapIdr.toLocaleString("id-ID")})` : `Budget ${tradeCapIdr.toLocaleString("id-ID")}`;
+    $("spreadWarn").textContent = !bidAskValid ? "Cek Bid/Ask" : (spreadOk ? `Spread ${spread.toFixed(2)} OK` : `Spread ${spread.toFixed(2)} TINGGI`);
+
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
     const qTag = (hasBid || hasAsk) ? ` • B:${effectiveBid.toFixed(2)}/A:${effectiveAsk.toFixed(2)}` : "";
-    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
+    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Est TP1 ~Rp ${estTp1Idr.toLocaleString("id-ID")} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
 
     drawPriceLines();
     return { isSell, effectiveBid, effectiveAsk, spread, slDist, off, maxLot, centPerPt, slPts, floatingCent, remDailyIdr, remTrades, effectiveBudgetIdr, maxTradeRiskCent, canOrder, strength, isFallback };
@@ -659,7 +705,7 @@
     const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
 
     const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
-    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 1853045);
+    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 185.17);
     const isFallback = lastSource.includes("Fallback");
     const spreadOk = sp <= slDist * 0.15;
     const dailyOk = lossCount < SPLIT;
@@ -684,7 +730,9 @@
     const saranNum = saranRaw >= 0.01 ? Math.floor(saranRaw * 100) / 100 : 0;
     const saranStr = saranNum === 0 ? "0.00" : saranNum.toFixed(2);
 
-    const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
+    const symA = $("symbolSelect").value;
+    const ptFactorA = symA === "BTCUSD" ? 100 : 1;
+    const estLossIdr = Math.round((lotNum * slPts * ptFactorA * centPerPt) / CENT_PER_IDR);
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
     state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, saran: saranStr, tier: tierLabel };
@@ -716,7 +764,15 @@
     $("autoAnchorBtn").classList.toggle("active", autoAnchor);
     if (autoAnchor) runAnchorMt5(true);
   });
-  $("symbolSelect").addEventListener("change", () => analyze(true));
+  const CENT_PRESETS = { BTCUSD: 185.17, XAUUSD: 1853045 };
+  $("symbolSelect").addEventListener("change", () => {
+    const sym = $("symbolSelect").value;
+    if (CENT_PRESETS[sym]) {
+      $("centPerPtInput").value = CENT_PRESETS[sym];
+      saveState();
+    }
+    analyze(true);
+  });
   let updating = false;
   $("runBtn").addEventListener("click", async () => {
     if (updating) return;
