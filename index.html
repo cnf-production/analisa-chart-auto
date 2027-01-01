@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.12 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.13 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -85,6 +85,7 @@
       <input type="file" id="ssFile" accept="image/*" style="display:none;" />
       <button type="button" id="linesBtn" class="active">Garis</button>
       <button type="button" id="resetLinesBtn">Reset Garis</button>
+      <button type="button" id="anchorMt5Btn">Anchor MT5</button>
       <button type="button" id="runBtn">Update</button>
       <button type="button" id="copyBtn">Salin</button>
       <button type="button" id="themeBtn">☾</button>
@@ -151,7 +152,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v312_state";
+  const STORE_KEY = "lwc_v313_state";
 
   function todayKey() {
     const d = new Date();
@@ -446,6 +447,7 @@
     $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
 
     drawPriceLines();
+    return { isSell, effectiveBid, effectiveAsk, spread, slDist, off, maxLot, centPerPt, slPts, floatingCent, remDailyIdr, remTrades, effectiveBudgetIdr, maxTradeRiskCent, canOrder, strength, isFallback };
   }
 
   function parseOcrPrices(text, symbol) {
@@ -564,6 +566,76 @@
     showLines = true;
     $("linesBtn").classList.add("active");
     computeLevelsAndGuardrail(lastRows, lastSource.includes("Fallback"));
+  });
+  $("anchorMt5Btn").addEventListener("click", () => {
+    if (!lastRows.length) return;
+    const symbol = $("symbolSelect").value;
+    const bidVal = Number($("mt5RefInput").value);
+    const askVal = Number($("mt5AskInput").value);
+    if (!(Number.isFinite(bidVal) && bidVal > 0) && !(Number.isFinite(askVal) && askVal > 0)) {
+      $("metaLabel").textContent = "Isi Bid/Ask MT5 dulu sebelum Anchor MT5";
+      return;
+    }
+    const closes = lastRows.map((r) => r.close);
+    const ema20 = calcEMAArray(closes, 20).at(-1);
+    const ema50 = calcEMAArray(closes, 50).at(-1);
+    const isSell = ema20 <= ema50;
+    const sp = Math.max(0.01, Number($("spreadInput").value) || 0.20);
+    const effBid = (Number.isFinite(bidVal) && bidVal > 0) ? bidVal : (askVal - sp);
+    const effAsk = (Number.isFinite(askVal) && askVal > 0) ? askVal : (bidVal + sp);
+    const refPrice = isSell ? effBid : effAsk;
+
+    const slDist = symbol === "BTCUSD" ? 420 : 3.2;
+    const off = symbol === "BTCUSD" ? 110 : 1.1;
+    const order = Number((isSell ? refPrice + off : refPrice - off).toFixed(2));
+    const sl = Number((isSell ? order + slDist : order - slDist).toFixed(2));
+    const tp1 = Number((isSell ? order - slDist * 1.8 : order + slDist * 1.8).toFixed(2));
+    const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
+    const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
+
+    const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
+    const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 1853045);
+    const isFallback = lastSource.includes("Fallback");
+    const spreadOk = sp <= slDist * 0.15;
+    const dailyOk = lossCount < SPLIT;
+    const strength = calcStrength(closes, ema20, ema50, slDist, sp, isFallback);
+    const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
+
+    const slPts = Math.max(0.1, Math.abs(sl - order));
+    const floatingCent = Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0;
+    const floatingLossIdr = floatingCent < 0 ? Math.abs(floatingCent) / CENT_PER_IDR : 0;
+    const remDailyIdr = Math.max(0, DAILY_LIMIT_IDR - floatingLossIdr);
+    const remTrades = Math.max(0, SPLIT - lossCount);
+    const effectiveBudgetIdr = remTrades > 0 ? Math.min(DAILY_LIMIT_IDR / SPLIT, remDailyIdr) : 0;
+    const maxTradeRiskCent = effectiveBudgetIdr * CENT_PER_IDR;
+
+    const baseLot = maxTradeRiskCent > 0 ? maxTradeRiskCent / (slPts * centPerPt) : 0;
+    const rawLot = canOrder ? baseLot * strength.mult : 0;
+    const cappedLot = Math.min(rawLot, baseLot > 0 ? baseLot * 1.25 : 0, maxLot);
+    const lotNum = (canOrder && cappedLot >= 0.01) ? Math.floor(cappedLot * 100) / 100 : 0;
+    const lotStr = lotNum === 0 ? "0.00" : lotNum.toFixed(2);
+
+    const saranRaw = (remTrades > 0 && slPts > 0) ? Math.min(maxLot, maxTradeRiskCent / (slPts * centPerPt)) : 0;
+    const saranNum = saranRaw >= 0.01 ? Math.floor(saranRaw * 100) / 100 : 0;
+    const saranStr = saranNum === 0 ? "0.00" : saranNum.toFixed(2);
+
+    const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
+    const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
+    const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
+    state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, saran: saranStr, tier: tierLabel };
+
+    $("signalVal").textContent = side;
+    $("orderVal").textContent = order.toFixed(2);
+    $("slVal").textContent = sl.toFixed(2);
+    $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
+    $("lotVal").textContent = lotStr;
+    $("saranLotVal").textContent = saranStr;
+    $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
+    $("bufVal").textContent = "Rp " + Math.round(remDailyIdr).toLocaleString("id-ID");
+    showLines = true;
+    $("linesBtn").classList.add("active");
+    drawPriceLines();
+    $("metaLabel").textContent = `Anchored MT5 (${effBid.toFixed(2)}/${effAsk.toFixed(2)}) • Loss ${lossCount}/${SPLIT}`;
   });
   $("symbolSelect").addEventListener("change", () => analyze(true));
   $("runBtn").addEventListener("click", () => analyze(true));
