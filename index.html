@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0c0e12" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <link id="pwaManifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Analisa%20Chart%20Cent%20IDR%22%2C%22short_name%22%3A%22Chart%20Cent%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230c0e12%22%2C%22theme_color%22%3A%22%230c0e12%22%7D" />
-<title>Analisa Chart v3.36 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.37 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -20,7 +20,7 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
-  .wrap { max-width:1080px; height:100%; margin:0 auto; padding:8px; display:grid; gap:8px; overflow-y:auto; align-content:start; }
+  .wrap { max-width:1080px; height:100dvh; margin:0 auto; padding:8px; display:flex; flex-direction:column; gap:8px; overflow-y:auto; }
   .bar {
     display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between;
     background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:7px 9px;
@@ -36,7 +36,7 @@
     display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;
   }
   .chart-box {
-    width:100%; height:52dvh; min-height:280px; max-height:520px;
+    width:100%; flex:1 1 auto; min-height:260px;
     border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--panel);
     touch-action:pan-y;
   }
@@ -227,7 +227,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 50000; // 10% dari 500.000 IDR = 50.000 IDR = 5.000.000 cent IDR
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v336_state";
+  const STORE_KEY = "lwc_v337_state";
 
   function todayKey() {
     const d = new Date();
@@ -350,9 +350,11 @@
     }
     host.innerHTML = "";
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const initW = Math.max(260, host.clientWidth || host.parentElement?.clientWidth || 360);
+    const initH = Math.max(260, host.clientHeight || Math.round(window.innerHeight * 0.55));
     chart = LightweightCharts.createChart(host, {
-      width: host.clientWidth,
-      height: host.clientHeight,
+      width: initW,
+      height: initH,
       layout: {
         background: { color: isLight ? "#f8fafc" : "#14171d" },
         textColor: isLight ? "#0f172a" : "#9aa1ad"
@@ -1092,7 +1094,8 @@
     const boxes = document.querySelector(".boxes");
     const foot = document.querySelector(".foot");
     const isChart = viewMode === "chart";
-    host.classList.toggle("hidden-view", isChart);
+    host.classList.toggle("hidden-view", !isChart);
+    host.style.display = isChart ? "block" : "none";
     if (boxes) boxes.style.display = isChart ? "none" : "grid";
     if (foot) foot.style.display = isChart ? "none" : "grid";
     document.documentElement.style.overflowY = "hidden";
@@ -1102,7 +1105,13 @@
     document.querySelectorAll("#viewGroup button").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === viewMode);
     });
-    if (!isChart) requestAnimationFrame(syncChartSize);
+    if (isChart) {
+      if (typeof LightweightCharts === "undefined") {
+        host.innerHTML = '<div class="muted" style="padding:14px;">Chart CDN tidak termuat / diblokir jaringan. Klik <b>Order</b> atau <b>Update</b> setelah cek koneksi.</div>';
+      } else {
+        requestAnimationFrame(syncChartSize);
+      }
+    }
   }
   document.querySelectorAll("#viewGroup button").forEach((b) => {
     b.addEventListener("click", () => {
