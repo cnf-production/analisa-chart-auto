@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.10 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.12 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -120,16 +120,22 @@
   <div class="foot">
     <div>
       Lot Cent: <strong id="lotVal">0.00</strong> <span class="tag info" id="tierTag">STOP 0.00x</span> •
+      Saran SL: <strong id="saranLotVal">0.00</strong> •
       Rugi: <strong id="lossVal">Rp 0</strong> •
+      Sisa Buffer: <strong id="bufVal">Rp 500.000</strong> •
       <span class="muted" id="metaLabel">Menunggu...</span>
     </div>
     <div class="group">
-      <label class="muted">MT5 Ref</label>
-      <input type="number" id="mt5RefInput" placeholder="Bid/Ask" step="0.01" />
+      <label class="muted">Bid</label>
+      <input type="number" id="mt5RefInput" placeholder="Bid" step="0.01" />
+      <label class="muted">Ask</label>
+      <input type="number" id="mt5AskInput" placeholder="Ask" step="0.01" />
       <label class="muted">Spread</label>
       <input type="number" id="spreadInput" value="0.20" step="0.05" />
       <label class="muted">MaxLot</label>
       <input type="number" id="maxLotInput" value="0.50" step="0.05" min="0.01" />
+      <label class="muted">Float(Cent)</label>
+      <input type="number" id="floatCentInput" value="0" step="100000" />
       <label class="muted">Cent/Pt</label>
       <input type="number" id="centPerPtInput" value="1853045" step="1000" min="1" />
       <button type="button" id="lossBtn">+Loss</button>
@@ -142,10 +148,10 @@
 (() => {
   const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
-  const CENT_PER_IDR = 100;
+  const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v310_state";
+  const STORE_KEY = "lwc_v312_state";
 
   function todayKey() {
     const d = new Date();
@@ -160,11 +166,12 @@
         lossCount: Math.max(0, Math.min(SPLIT, lossCount)),
         spread: Number.isFinite(Number(s.spread)) ? Number(s.spread) : 0.20,
         maxLot: Number.isFinite(Number(s.maxLot)) && Number(s.maxLot) > 0 ? Number(s.maxLot) : 0.50,
+        floatingCent: Number.isFinite(Number(s.floatingCent)) ? Number(s.floatingCent) : 0,
         centPerPt: Number.isFinite(Number(s.centPerPt)) && Number(s.centPerPt) > 0 ? Number(s.centPerPt) : 1853045,
         theme: s.theme === "light" ? "light" : "dark"
       };
     } catch (_) {
-      return { lossCount: 0, spread: 0.20, maxLot: 0.50, centPerPt: 1853045, theme: "dark" };
+      return { lossCount: 0, spread: 0.20, maxLot: 0.50, floatingCent: 0, centPerPt: 1853045, theme: "dark" };
     }
   }
 
@@ -173,11 +180,55 @@
 
   let tf = "M5", lossCount = saved.lossCount, showLines = true, ssConfirmed = false;
   let chart = null, series = null, priceLines = [], lastRows = [], lastSource = "Fallback";
+  let liveQuote = { bid: 0, ask: 0, spread: saved.spread };
   let state = { side: "SELL LIMIT", order: 0, sl: 0, tp1: 0, tp2: 0, tp3: 0, lot: "0.00", tier: "STOP 0.00x" };
+
+  function syncBidAskSpread(source) {
+    const bidEl = $("mt5RefInput");
+    const askEl = $("mt5AskInput");
+    const spEl = $("spreadInput");
+    let bid = Number(bidEl.value);
+    let ask = Number(askEl.value);
+    let sp = Number(spEl.value);
+
+    const hasBid = Number.isFinite(bid) && bid > 0;
+    const hasAsk = Number.isFinite(ask) && ask > 0;
+    const hasSp = Number.isFinite(sp) && sp >= 0;
+
+    if (source === "bid" || source === "ask") {
+      if (hasBid && hasAsk && ask >= bid) {
+        sp = Number((ask - bid).toFixed(2));
+        spEl.value = sp.toFixed(2);
+      } else if (hasBid && !hasAsk && hasSp && sp > 0) {
+        ask = Number((bid + sp).toFixed(2));
+        askEl.value = ask.toFixed(2);
+      } else if (!hasBid && hasAsk && hasSp && sp > 0) {
+        bid = Number((ask - sp).toFixed(2));
+        bidEl.value = bid.toFixed(2);
+      }
+    } else if (source === "spread") {
+      if (hasSp && sp > 0) {
+        if (hasBid) {
+          ask = Number((bid + sp).toFixed(2));
+          askEl.value = ask.toFixed(2);
+        } else if (hasAsk) {
+          bid = Number((ask - sp).toFixed(2));
+          bidEl.value = bid.toFixed(2);
+        }
+      }
+    }
+
+    liveQuote = {
+      bid: (Number.isFinite(Number(bidEl.value)) && Number(bidEl.value) > 0) ? Number(bidEl.value) : 0,
+      ask: (Number.isFinite(Number(askEl.value)) && Number(askEl.value) > 0) ? Number(askEl.value) : 0,
+      spread: (Number.isFinite(Number(spEl.value)) && Number(spEl.value) > 0) ? Number(spEl.value) : 0.20
+    };
+  }
 
   const $ = (id) => document.getElementById(id);
   $("spreadInput").value = saved.spread;
   $("maxLotInput").value = saved.maxLot;
+  $("floatCentInput").value = saved.floatingCent;
   $("centPerPtInput").value = saved.centPerPt;
   $("themeBtn").textContent = saved.theme === "light" ? "☀" : "☾";
 
@@ -188,6 +239,7 @@
         lossCount,
         spread: Number($("spreadInput").value) || 0.20,
         maxLot: Math.max(0.01, Number($("maxLotInput").value) || 0.50),
+        floatingCent: Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0,
         centPerPt: Math.max(1, Number($("centPerPtInput").value) || 1853045),
         theme: document.documentElement.getAttribute("data-theme")
       }));
@@ -312,12 +364,24 @@
   function computeLevelsAndGuardrail(rows, isFallback) {
     const symbol = $("symbolSelect").value;
     const closes = rows.map((r) => r.close);
-    const refInput = Number($("mt5RefInput").value);
-    const last = (Number.isFinite(refInput) && refInput > 0) ? refInput : closes.at(-1);
-
     const ema20 = calcEMAArray(closes, 20).at(-1);
     const ema50 = calcEMAArray(closes, 50).at(-1);
     const isSell = ema20 <= ema50;
+
+    const bidVal = Number($("mt5RefInput").value);
+    const askVal = Number($("mt5AskInput").value);
+    const hasBid = Number.isFinite(bidVal) && bidVal > 0;
+    const hasAsk = Number.isFinite(askVal) && askVal > 0;
+
+    const rawSpread = Number($("spreadInput").value);
+    const derivedSpread = (hasBid && hasAsk && askVal >= bidVal) ? Number((askVal - bidVal).toFixed(2)) : null;
+    const spread = Math.max(0.01, (Number.isFinite(rawSpread) && rawSpread > 0) ? rawSpread : (derivedSpread ?? 0.20));
+
+    const fallbackClose = closes.at(-1);
+    const effectiveBid = hasBid ? bidVal : (hasAsk ? Number((askVal - spread).toFixed(2)) : fallbackClose);
+    const effectiveAsk = hasAsk ? askVal : (hasBid ? Number((bidVal + spread).toFixed(2)) : Number((fallbackClose + spread).toFixed(2)));
+    const last = isSell ? effectiveBid : effectiveAsk;
+
     const slDist = symbol === "BTCUSD" ? 420 : 3.2;
     const off = symbol === "BTCUSD" ? 110 : 1.1;
 
@@ -326,8 +390,6 @@
     const tp1 = Number((isSell ? order - slDist * 1.8 : order + slDist * 1.8).toFixed(2));
     const tp2 = Number((isSell ? order - slDist * 3.4 : order + slDist * 3.4).toFixed(2));
     const tp3 = Number((isSell ? order - slDist * 5.0 : order + slDist * 5.0).toFixed(2));
-
-    const spread = Math.max(0.01, Number($("spreadInput").value) || 0.20);
     const maxLot = Math.max(0.01, Number($("maxLotInput").value) || 0.50);
     const centPerPt = Math.max(1, Number($("centPerPtInput").value) || 1853045);
 
@@ -337,24 +399,37 @@
     const canOrder = !isFallback && spreadOk && dailyOk && strength.mult > 0;
 
     const slPts = Math.max(0.1, Math.abs(sl - order));
-    const maxTradeRiskCent = (DAILY_LIMIT_IDR * CENT_PER_IDR) / SPLIT;
-    const baseLot = maxTradeRiskCent / (slPts * centPerPt);
+    const floatingCent = Number.isFinite(Number($("floatCentInput").value)) ? Number($("floatCentInput").value) : 0;
+    const floatingLossIdr = floatingCent < 0 ? Math.abs(floatingCent) / CENT_PER_IDR : 0;
+    const remDailyIdr = Math.max(0, DAILY_LIMIT_IDR - floatingLossIdr);
+    const remTrades = Math.max(0, SPLIT - lossCount);
+    const effectiveBudgetIdr = remTrades > 0 ? Math.min(DAILY_LIMIT_IDR / SPLIT, remDailyIdr) : 0;
+    const maxTradeRiskCent = effectiveBudgetIdr * CENT_PER_IDR;
+
+    const baseLot = maxTradeRiskCent > 0 ? maxTradeRiskCent / (slPts * centPerPt) : 0;
     const rawLot = canOrder ? baseLot * strength.mult : 0;
-    const cappedLot = Math.min(rawLot, baseLot * 1.25, maxLot);
-    const lotNum = canOrder ? Math.max(0.01, Math.floor(cappedLot * 100) / 100) : 0;
+    const cappedLot = Math.min(rawLot, baseLot > 0 ? baseLot * 1.25 : 0, maxLot);
+    const lotNum = (canOrder && cappedLot >= 0.01) ? Math.floor(cappedLot * 100) / 100 : 0;
     const lotStr = lotNum === 0 ? "0.00" : lotNum.toFixed(2);
+
+    const saranRaw = (remTrades > 0 && slPts > 0) ? Math.min(maxLot, maxTradeRiskCent / (slPts * centPerPt)) : 0;
+    const saranNum = saranRaw >= 0.01 ? Math.floor(saranRaw * 100) / 100 : 0;
+    const saranStr = saranNum === 0 ? "0.00" : saranNum.toFixed(2);
+
     const estLossIdr = Math.round((lotNum * slPts * centPerPt) / CENT_PER_IDR);
 
     const side = isSell ? "SELL LIMIT" : "BUY LIMIT";
     const tierLabel = canOrder ? `${strength.tier} ${strength.mult.toFixed(2)}x` : "STOP 0.00x";
-    state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, tier: tierLabel };
+    state = { side, order, sl, tp1, tp2, tp3, lot: lotStr, saran: saranStr, tier: tierLabel };
 
     $("signalVal").textContent = side;
     $("orderVal").textContent = order.toFixed(2);
     $("slVal").textContent = sl.toFixed(2);
     $("tpVal").textContent = `${tp1.toFixed(2)} / ${tp2.toFixed(2)} / ${tp3.toFixed(2)}`;
     $("lotVal").textContent = lotStr;
+    $("saranLotVal").textContent = saranStr;
     $("lossVal").textContent = "Rp " + estLossIdr.toLocaleString("id-ID");
+    $("bufVal").textContent = "Rp " + Math.round(remDailyIdr).toLocaleString("id-ID");
 
     const tierTag = $("tierTag");
     tierTag.textContent = tierLabel;
@@ -367,14 +442,14 @@
     else { tag.textContent = "TAHAN (SPREAD)"; tag.className = "tag bad"; }
 
     const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-    const refTag = (Number.isFinite(refInput) && refInput > 0) ? " • MT5 Ref" : "";
-    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${refTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
+    const qTag = (hasBid || hasAsk) ? ` • B:${effectiveBid.toFixed(2)}/A:${effectiveAsk.toFixed(2)}` : "";
+    $("metaLabel").textContent = `${jam} WIB • ${lastSource}${qTag} • Loss ${lossCount}/${SPLIT} • Cap ${maxLot.toFixed(2)}`;
 
     drawPriceLines();
   }
 
   function parseOcrPrices(text, symbol) {
-    const cleaned = (text || "").replace(/[,](?=\d{3}\b)/g, "").replace(/,/g, ".");
+    const cleaned = (text || "").replace(/[,](?=\d{3} )/g, "").replace(/,/g, ".");
     const matches = cleaned.match(/\d{3,6}(?:\.\d{1,3})?/g) || [];
     const nums = matches.map(Number).filter((n) => Number.isFinite(n));
     const inRange = nums.filter((n) => symbol === "BTCUSD" ? (n > 10000 && n < 250000) : (n > 1000 && n < 10000));
@@ -448,14 +523,21 @@
   $("ssAskInput").addEventListener("input", syncSpreadFromBidAsk);
   $("ssApplyBtn").addEventListener("click", () => {
     const bid = Number($("ssBidInput").value);
-    const spread = Number($("ssSpreadInput").value);
+    const ask = Number($("ssAskInput").value);
+    let spread = Number($("ssSpreadInput").value);
     if (Number.isFinite(bid) && bid > 0) $("mt5RefInput").value = bid.toFixed(2);
+    if (Number.isFinite(ask) && ask > 0) $("mt5AskInput").value = ask.toFixed(2);
+    if (Number.isFinite(bid) && bid > 0 && Number.isFinite(ask) && ask >= bid) {
+      spread = Number((ask - bid).toFixed(2));
+      $("ssSpreadInput").value = spread.toFixed(2);
+    }
     if (Number.isFinite(spread) && spread > 0) {
       $("spreadInput").value = spread.toFixed(2);
-      saveState();
     }
+    syncBidAskSpread("bid");
+    saveState();
     ssConfirmed = true;
-    $("ssStatus").textContent = "Diterapkan ke MT5 Ref & Spread (tetap cek quote berjalan).";
+    $("ssStatus").textContent = "Bid, Ask & Spread tersinkron (tetap cek quote berjalan).";
     analyze(false);
   });
   $("ssClearBtn").addEventListener("click", () => {
@@ -485,9 +567,11 @@
   });
   $("symbolSelect").addEventListener("change", () => analyze(true));
   $("runBtn").addEventListener("click", () => analyze(true));
-  $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; analyze(false); });
-  $("spreadInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("mt5RefInput").addEventListener("input", () => { ssConfirmed = false; syncBidAskSpread("bid"); analyze(false); });
+  $("mt5AskInput").addEventListener("input", () => { ssConfirmed = false; syncBidAskSpread("ask"); analyze(false); });
+  $("spreadInput").addEventListener("change", () => { syncBidAskSpread("spread"); saveState(); analyze(false); });
   $("maxLotInput").addEventListener("change", () => { saveState(); analyze(false); });
+  $("floatCentInput").addEventListener("input", () => { saveState(); analyze(false); });
   $("centPerPtInput").addEventListener("change", () => { saveState(); analyze(false); });
   $("lossBtn").addEventListener("click", () => { if (lossCount < SPLIT) lossCount++; saveState(); analyze(false); });
   $("resetLossBtn").addEventListener("click", () => { lossCount = 0; saveState(); analyze(false); });
@@ -502,9 +586,9 @@
     drawPriceLines();
   });
   $("copyBtn").addEventListener("click", async () => {
-    const { side, order, sl, tp1, tp2, tp3, lot, tier } = state;
+    const { side, order, sl, tp1, tp2, tp3, lot, saran, tier } = state;
     try {
-      await navigator.clipboard.writeText(`${side} | Order ${order} | SL ${sl} | TP ${tp1}/${tp2}/${tp3} | Lot ${lot} (${tier})`);
+      await navigator.clipboard.writeText(`${side} | Order ${order} | SL ${sl} | TP ${tp1}/${tp2}/${tp3} | Lot ${lot} (Saran SL ${saran}, ${tier})`);
       $("copyBtn").textContent = "OK";
       setTimeout(() => { $("copyBtn").textContent = "Salin"; }, 1200);
     } catch (_) {}
