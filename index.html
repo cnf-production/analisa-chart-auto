@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.21 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.22 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -193,7 +193,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v321_state";
+  const STORE_KEY = "lwc_v322_state";
 
   function todayKey() {
     const d = new Date();
@@ -531,27 +531,79 @@
   }
 
   function parseOcrPrices(text, symbol) {
-    const cleaned = (text || "").replace(/[,](?=\d{3} )/g, "").replace(/,/g, ".");
+    const rawText = text || "";
+    const cleaned = rawText.replace(/[,](?=\d{3}\b)/g, "").replace(/,/g, ".");
     const matches = cleaned.match(/\d{3,6}(?:\.\d{1,3})?/g) || [];
     const nums = matches.map(Number).filter((n) => Number.isFinite(n));
-    const inRange = nums.filter((n) => symbol === "BTCUSD" ? (n > 10000 && n < 250000) : (n > 1000 && n < 10000));
-    if (inRange.length >= 2) {
-      const sorted = [...new Set(inRange.map((n) => Number(n.toFixed(2))))].sort((a, b) => a - b);
-      const bid = sorted[0];
-      const ask = sorted.find((n) => n >= bid && (n - bid) <= (symbol === "BTCUSD" ? 250 : 5)) ?? bid;
-      const floatMatch = (text || "").match(/[-−]?\d+(?:[.,]\d+)?\s*[MKk](?=\b|\s|$)/);
-      let floatCent = null;
-      if (floatMatch) {
-        const raw = floatMatch[0].replace("−", "-").replace(",", ".").trim();
-        const mult = /[mM]$/.test(raw) ? 1000000 : 1000;
-        const val = parseFloat(raw);
-        if (Number.isFinite(val)) floatCent = Math.round(val * mult);
+    const minP = symbol === "BTCUSD" ? 20000 : 1000;
+    const maxP = symbol === "BTCUSD" ? 250000 : 10000;
+    const maxGap = symbol === "BTCUSD" ? 250 : 5;
+    const minGap = symbol === "BTCUSD" ? 0.5 : 0.05;
+
+    let ptsSpread = null;
+    const ptsMatch = rawText.match(/(?:spread|pts?|points?|[|｜]\s*)[^\d-]{0,6}(\d{2,5})\b/i)
+      || rawText.match(/\b(\d{2,5})\s*(?:pts?|points?)\b/i);
+    if (ptsMatch) {
+      const pts = Number(ptsMatch[1]);
+      if (Number.isFinite(pts) && pts > 0 && pts < 50000) {
+        ptsSpread = Number((pts * 0.01).toFixed(2));
       }
-      return { bid, ask, spread: Number(Math.max(0.01, ask - bid).toFixed(2)), floatCent };
+    }
+
+    const inRange = nums.filter((n) => n >= minP && n <= maxP);
+    let bid = null, ask = null, spread = null;
+
+    for (let i = 0; i < inRange.length - 1; i++) {
+      const a = Number(inRange[i].toFixed(2));
+      const b = Number(inRange[i + 1].toFixed(2));
+      const diff = b - a;
+      if (diff >= minGap && diff <= maxGap) {
+        bid = a;
+        ask = b;
+        spread = Number(diff.toFixed(2));
+        break;
+      }
+    }
+
+    if (bid === null && inRange.length >= 2) {
+      const uniq = [...new Set(inRange.map((n) => Number(n.toFixed(2))))].sort((a, b) => a - b);
+      for (let i = 0; i < uniq.length - 1; i++) {
+        const diff = uniq[i + 1] - uniq[i];
+        if (diff >= minGap && diff <= maxGap) {
+          bid = uniq[i];
+          ask = uniq[i + 1];
+          spread = Number(diff.toFixed(2));
+          break;
+        }
+      }
+    }
+
+    if (bid === null && inRange.length >= 1) {
+      bid = Number(inRange[0].toFixed(2));
+      spread = ptsSpread ?? 0.20;
+      ask = Number((bid + spread).toFixed(2));
+    }
+
+    const floatMatch = rawText.match(/[-−]?\d+(?:[.,]\d+)?\s*[MKk](?=\b|\s|$)/);
+    let floatCent = null;
+    if (floatMatch) {
+      const raw = floatMatch[0].replace("−", "-").replace(",", ".").trim();
+      const mult = /[mM]$/.test(raw) ? 1000000 : 1000;
+      const val = parseFloat(raw);
+      if (Number.isFinite(val)) floatCent = Math.round(val * mult);
+    }
+
+    if (bid !== null && ask !== null) {
+      const finalSpread = ptsSpread && Math.abs((ask - bid) - ptsSpread) > maxGap * 0.5
+        ? ptsSpread
+        : Number(Math.max(0.01, spread ?? (ask - bid)).toFixed(2));
+      if (ptsSpread && (!spread || spread <= 0.05)) {
+        ask = Number((bid + ptsSpread).toFixed(2));
+      }
+      return { bid, ask, spread: finalSpread, ptsSpread, floatCent };
     }
     return null;
   }
-
   async function runOcr(file) {
     const symbol = $("symbolSelect").value;
     if (typeof Tesseract === "undefined") {
@@ -569,7 +621,8 @@
         if (parsed.floatCent !== null) {
           $("floatCentInput").value = parsed.floatCent;
         }
-        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}${parsed.floatCent !== null ? `, Float ${parsed.floatCent}` : ""}). Klik Terapkan.`;
+        const ptsInfo = parsed.ptsSpread ? ` [${Math.round(parsed.ptsSpread * 100)} pts]` : "";
+        $("ssStatus").textContent = `Terbaca Bid ${parsed.bid.toFixed(2)} / Ask ${parsed.ask.toFixed(2)} (Spread ${parsed.spread.toFixed(2)}${ptsInfo}${parsed.floatCent !== null ? `, Float ${parsed.floatCent}` : ""}). Klik Terapkan.`;
       } else {
         $("ssStatus").textContent = "Angka tidak terdeteksi jelas. Koreksi Bid/Ask & Spread lalu klik Terapkan.";
       }
