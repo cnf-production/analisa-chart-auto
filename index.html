@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.18 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.19 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -156,7 +156,7 @@
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
   const DAILY_LIMIT_IDR = 500000;
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v318_state";
+  const STORE_KEY = "lwc_v319_state";
 
   function todayKey() {
     const d = new Date();
@@ -347,7 +347,22 @@
             const close = Number(v.close), open = Number(v.open ?? close);
             return { time, open, high: Number(v.high ?? Math.max(open, close)), low: Number(v.low ?? Math.min(open, close)), close };
           }).filter((x) => Number.isFinite(x.close)).sort((a, b) => a.time - b.time);
-          if (rows.length > 20) return { rows, source: "Proxy", isFallback: false };
+          if (rows.length > 20) {
+            // Deduplicate by timestamp (keep last), sort ascending, and reject extreme outlier wicks
+            const byTime = new Map();
+            for (const r of rows) byTime.set(r.time, r);
+            const dedup = [...byTime.values()].sort((a, b) => a.time - b.time);
+            const medianClose = [...dedup].map((x) => x.close).sort((a, b) => a - b)[Math.floor(dedup.length / 2)] || 1;
+            const maxRatio = symbol === "BTCUSD" ? 1.35 : 1.15;
+            const clean = dedup.map((r) => {
+              const c = (r.close > medianClose * maxRatio || r.close < medianClose / maxRatio) ? medianClose : r.close;
+              const o = (r.open > medianClose * maxRatio || r.open < medianClose / maxRatio) ? c : r.open;
+              const h = Math.max(o, c, Math.min(r.high, c * 1.03));
+              const l = Math.min(o, c, Math.max(r.low, c * 0.97));
+              return { time: r.time, open: o, high: h, low: l, close: c };
+            });
+            return { rows: clean, source: "Proxy", isFallback: false };
+          }
         }
       }
     } catch (_) {} finally { clearTimeout(timer); }
@@ -526,15 +541,18 @@
       lastRows = res.rows;
       lastSource = res.source;
       isFallback = res.isFallback;
-      if (!chart || !series) initChart();
+      // Recreate chart cleanly on forceFetch so stale canvas/series never stays blank or combed
+      initChart();
       series.setData(lastRows);
-      chart.applyOptions({ width: $("chartHost").clientWidth, height: $("chartHost").clientHeight });
       chart.timeScale().fitContent();
       requestAnimationFrame(() => {
         if (!chart) return;
         const host = $("chartHost");
-        chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+        if (host.clientWidth && host.clientHeight) {
+          chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+        }
         chart.timeScale().fitContent();
+        drawPriceLines();
       });
     }
     computeLevelsAndGuardrail(lastRows, isFallback);
@@ -699,7 +717,16 @@
     if (autoAnchor) runAnchorMt5(true);
   });
   $("symbolSelect").addEventListener("change", () => analyze(true));
-  $("runBtn").addEventListener("click", () => analyze(true));
+  let updating = false;
+  $("runBtn").addEventListener("click", async () => {
+    if (updating) return;
+    updating = true;
+    $("runBtn").textContent = "...";
+    try { await analyze(true); } finally {
+      updating = false;
+      $("runBtn").textContent = "Update";
+    }
+  });
   $("ssOnlyBtn").addEventListener("click", () => {
     ssOnlyMode = !ssOnlyMode;
     applySsOnlyLock();
@@ -747,8 +774,19 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) requestAnimationFrame(syncChartSize);
   });
+  let roLock = false;
   if (typeof ResizeObserver !== "undefined") {
-    const ro = new ResizeObserver(() => requestAnimationFrame(syncChartSize));
+    const ro = new ResizeObserver(() => {
+      if (roLock || !chart || !series) return;
+      roLock = true;
+      requestAnimationFrame(() => {
+        const host = $("chartHost");
+        if (host.clientWidth && host.clientHeight) {
+          chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+        }
+        roLock = false;
+      });
+    });
     ro.observe($("chartHost"));
   }
 
