@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Analisa Chart v3.24 — Cent IDR Guardrail & Scaling Lot</title>
+<title>Analisa Chart v3.25 — Cent IDR Guardrail & Scaling Lot</title>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
@@ -163,11 +163,11 @@
       <div class="foot-card">
         <small>Est. Rugi di SL (Cent)</small>
         <strong id="lossVal">0 cent</strong>
-        <span class="muted" id="budgetWarn">Budget 25.000.000 cent</span>
+        <span class="muted" id="budgetWarn">Budget 2.500.000 cent</span>
       </div>
       <div class="foot-card">
         <small>Sisa Buffer (Cent)</small>
-        <strong id="bufVal">50.000.000 cent</strong>
+        <strong id="bufVal">5.000.000 cent</strong>
         <span class="muted" id="spreadWarn">Spread OK</span>
       </div>
     </div>
@@ -196,9 +196,9 @@
   const TF_SEC = { M5: 300, M15: 900, M30: 1800, H1: 3600 };
   const PROXY = "https://analisa-proxy.qc-8a2.workers.dev/api/market";
   const CENT_PER_IDR = 100; // 1 IDR = 100 cent IDR (1jt IDR = 100.000.000 cent IDR)
-  const DAILY_LIMIT_IDR = 500000;
+  const DAILY_LIMIT_IDR = 50000; // 10% dari 500.000 IDR = 50.000 IDR = 5.000.000 cent IDR
   const SPLIT = 2;
-  const STORE_KEY = "lwc_v324_state";
+  const STORE_KEY = "lwc_v325_state";
 
   function todayKey() {
     const d = new Date();
